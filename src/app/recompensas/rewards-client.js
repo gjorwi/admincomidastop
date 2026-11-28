@@ -12,29 +12,14 @@ import {
   Pill,
 } from "@/components/ui";
 
-const requirementOptions = [
-  ["ratings_count", "Puntuaciones realizadas"],
-  ["categories_count", "Categorías distintas"],
-  ["businesses_count", "Negocios distintos"],
-  ["active_days", "Días con actividad"],
-  ["coupons_acquired", "Cupones adquiridos"],
-  ["coupons_used", "Cupones usados"],
-];
-
-const requirementLabels = Object.fromEntries(requirementOptions);
-
-const emptyAchievement = {
-  id: "",
-  code: "",
-  title: "",
-  description: "",
-  icon: "🏆",
-  requirementType: "ratings_count",
-  requirementValue: "1",
-  rewardPoints: "10",
-  order: "0",
-  isActive: true,
+const tierLabels = {
+  facil: "Nivel 1 · Fáciles",
+  intermedio: "Nivel 2 · Intermedios",
+  epico: "Nivel 3 · Difíciles / Épicos",
+  secreto: "Logros secretos",
 };
+
+const tierOrder = ["facil", "intermedio", "epico", "secreto"];
 
 const emptyCoupon = {
   id: "",
@@ -68,9 +53,10 @@ export default function RewardsAdminClient() {
   const { mutate } = useSWRConfig();
   const [tab, setTab] = useState("achievements");
   const [error, setError] = useState("");
-  const [achievementForm, setAchievementForm] = useState(null);
   const [couponForm, setCouponForm] = useState(null);
+  const [pointsForm, setPointsForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState("");
 
   const {
     data: achievementsData,
@@ -84,8 +70,21 @@ export default function RewardsAdminClient() {
   } = useSWR("/admin/coupons", apiFetch);
   const { data: businessesData } = useSWR("/admin/businesses", apiFetch);
 
-  const achievements = achievementsData?.achievements || [];
+  const achievements = useMemo(
+    () => achievementsData?.achievements || [],
+    [achievementsData],
+  );
   const coupons = couponsData?.coupons || [];
+  const groupedAchievements = useMemo(
+    () =>
+      tierOrder
+        .map((tier) => ({
+          tier,
+          items: achievements.filter((achievement) => achievement.tier === tier),
+        }))
+        .filter((group) => group.items.length),
+    [achievements],
+  );
   const businesses = useMemo(
     () =>
       (businessesData?.businesses || []).filter(
@@ -93,26 +92,6 @@ export default function RewardsAdminClient() {
       ),
     [businessesData],
   );
-
-  const openAchievement = (achievement = null) => {
-    setError("");
-    if (!achievement) {
-      setAchievementForm({ ...emptyAchievement });
-      return;
-    }
-    setAchievementForm({
-      id: achievement.id,
-      code: achievement.code,
-      title: achievement.title,
-      description: achievement.description || "",
-      icon: achievement.icon || "🏆",
-      requirementType: achievement.requirementType,
-      requirementValue: String(achievement.requirementValue),
-      rewardPoints: String(achievement.rewardPoints),
-      order: String(achievement.order || 0),
-      isActive: achievement.isActive !== false,
-    });
-  };
 
   const openCoupon = (coupon = null) => {
     setError("");
@@ -139,35 +118,46 @@ export default function RewardsAdminClient() {
     });
   };
 
-  const saveAchievement = async (event) => {
+  const toggleAchievement = async (achievement) => {
+    setTogglingId(achievement.id);
+    setError("");
+    try {
+      await apiFetch(`/admin/achievements/${achievement.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isActive: !achievement.isActive }),
+      });
+      await mutate("/admin/achievements");
+    } catch (toggleError) {
+      setError(toggleError.message || "No se pudo actualizar el logro.");
+    } finally {
+      setTogglingId("");
+    }
+  };
+
+  const openPoints = (achievement) => {
+    setError("");
+    setPointsForm({
+      id: achievement.id,
+      title: achievement.title,
+      rewardPoints: String(achievement.rewardPoints),
+    });
+  };
+
+  const savePoints = async (event) => {
     event.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const payload = {
-        code: achievementForm.code,
-        title: achievementForm.title,
-        description: achievementForm.description,
-        icon: achievementForm.icon,
-        requirementType: achievementForm.requirementType,
-        requirementValue: Number(achievementForm.requirementValue),
-        rewardPoints: Number(achievementForm.rewardPoints),
-        order: Number(achievementForm.order),
-        isActive: achievementForm.isActive,
-      };
-      await apiFetch(
-        achievementForm.id
-          ? `/admin/achievements/${achievementForm.id}`
-          : "/admin/achievements",
-        {
-          method: achievementForm.id ? "PUT" : "POST",
-          body: JSON.stringify(payload),
-        },
-      );
+      await apiFetch(`/admin/achievements/${pointsForm.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          rewardPoints: Number(pointsForm.rewardPoints),
+        }),
+      });
       await mutate("/admin/achievements");
-      setAchievementForm(null);
+      setPointsForm(null);
     } catch (saveError) {
-      setError(saveError.message || "No se pudo guardar el logro.");
+      setError(saveError.message || "No se pudieron guardar los puntos.");
     } finally {
       setSaving(false);
     }
@@ -219,8 +209,8 @@ export default function RewardsAdminClient() {
         Recompensas
       </h1>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-        Crea los logros que desbloquean puntos e insignias y administra los
-        cupones que los clientes pueden adquirir con sus puntos.
+        Activa o desactiva logros predefinidos y administra los cupones que los
+        clientes pueden adquirir con sus puntos.
       </p>
 
       <ErrorNotice error={achievementsError || couponsError} className="mt-5" />
@@ -259,75 +249,87 @@ export default function RewardsAdminClient() {
 
       {tab === "achievements" ? (
         <section className="mt-5">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h2 className="font-display text-[24px] leading-tight tracking-[-0.03em] text-ink">
-                Logros
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                Los logros desbloqueados otorgan puntos e insignia.
-              </p>
-            </div>
-            <Button type="button" onClick={() => openAchievement()}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Nuevo logro
-            </Button>
+          <div>
+            <h2 className="font-display text-[24px] leading-tight tracking-[-0.03em] text-ink">
+              Logros
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Logros predefinidos con su condición ya vinculada. Actívalos o
+              desactívalos según quieras que estén disponibles.
+            </p>
           </div>
 
           {achievementsLoading ? (
             <div className="mt-3 rounded-[24px] bg-soft p-6 text-center text-sm text-muted">
               Cargando logros…
             </div>
-          ) : achievements.length ? (
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {achievements.map((achievement) => (
-                <article
-                  key={achievement.id}
-                  className="rounded-[24px] border border-line/70 bg-white/70 p-4 shadow-sm"
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-tint text-[24px]">
-                      {achievement.icon}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="text-sm font-semibold text-ink">
-                          {achievement.title}
-                        </h3>
-                        <Pill tone={achievement.isActive ? "open" : "beige"}>
-                          {achievement.isActive ? "Activo" : "Inactivo"}
-                        </Pill>
-                      </div>
-                      <p className="mt-1 text-xs leading-5 text-muted">
-                        {achievement.description}
-                      </p>
-                      <p className="mt-1 text-[11px] text-muted">
-                        {requirementLabels[achievement.requirementType] ||
-                          achievement.requirementType}{" "}
-                        · {achievement.requirementValue} ·{" "}
-                        <span className="font-semibold text-accent">
-                          +{achievement.rewardPoints} pts
-                        </span>
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openAchievement(achievement)}
-                      className="rounded-full bg-white p-2 text-muted shadow-sm transition hover:text-accent"
-                      aria-label={`Editar ${achievement.title}`}
+          ) : groupedAchievements.length ? (
+            groupedAchievements.map((group) => (
+              <div key={group.tier} className="mt-5">
+                <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-accent">
+                  {tierLabels[group.tier] || group.tier}
+                </h3>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  {group.items.map((achievement) => (
+                    <article
+                      key={achievement.id}
+                      className="flex flex-col rounded-[24px] border border-line/70 bg-white/70 p-4 shadow-sm"
                     >
-                      <Pencil className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <p className="mt-2 text-[10px] uppercase tracking-[0.12em] text-muted">
-                    {achievement.code}
-                  </p>
-                </article>
-              ))}
-            </div>
+                      <div className="flex items-start gap-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-tint text-[24px]">
+                          {achievement.icon}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <h4 className="text-sm font-semibold text-ink">
+                              {achievement.title}
+                            </h4>
+                            <Pill tone={achievement.isActive ? "open" : "beige"}>
+                              {achievement.isActive ? "Activo" : "Inactivo"}
+                            </Pill>
+                            {achievement.hidden ? (
+                              <Pill tone="amber">Secreto</Pill>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-xs leading-5 text-muted">
+                            {achievement.description}
+                          </p>
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <p className="text-[11px] font-semibold text-accent">
+                              +{achievement.rewardPoints} pts
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => openPoints(achievement)}
+                              className="rounded-full p-1 text-muted transition hover:bg-white hover:text-accent"
+                              aria-label={`Editar puntos de ${achievement.title}`}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant={achievement.isActive ? "outline" : "secondary"}
+                        className="mt-3 w-full"
+                        disabled={togglingId === achievement.id}
+                        onClick={() => toggleAchievement(achievement)}
+                      >
+                        {togglingId === achievement.id
+                          ? "Guardando…"
+                          : achievement.isActive
+                            ? "Desactivar"
+                            : "Activar"}
+                      </Button>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            ))
           ) : (
             <div className="mt-3 rounded-[24px] bg-soft p-6 text-center text-sm text-muted">
-              Aún no hay logros. Crea el primero.
+              Los logros predefinidos todavía no están disponibles.
             </div>
           )}
         </section>
@@ -407,124 +409,31 @@ export default function RewardsAdminClient() {
         </section>
       )}
 
-      {achievementForm ? (
+      {pointsForm ? (
         <Modal
-          title={achievementForm.id ? "Editar logro" : "Nuevo logro"}
-          description="El progreso empieza a contar desde la creación del logro."
-          onClose={() => setAchievementForm(null)}
-          size="wide"
+          title={`Puntos de ${pointsForm.title}`}
+          description="Define cuántos puntos recibe el cliente al desbloquear este logro."
+          onClose={() => setPointsForm(null)}
         >
-          <form onSubmit={saveAchievement} className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field
-                label="Código"
-                value={achievementForm.code}
-                onChange={(value) =>
-                  setAchievementForm((form) => ({ ...form, code: value }))
-                }
-                placeholder="primer-plato"
-              />
-              <Field
-                label="Título"
-                value={achievementForm.title}
-                onChange={(value) =>
-                  setAchievementForm((form) => ({ ...form, title: value }))
-                }
-                placeholder="Primer plato puntuado"
-              />
-            </div>
+          <form onSubmit={savePoints} className="space-y-4">
             <Field
-              label="Descripción"
-              value={achievementForm.description}
+              label="Puntos de recompensa"
+              type="number"
+              value={pointsForm.rewardPoints}
               onChange={(value) =>
-                setAchievementForm((form) => ({ ...form, description: value }))
+                setPointsForm((form) => ({ ...form, rewardPoints: value }))
               }
-              placeholder="Describe cómo se desbloquea"
             />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field
-                label="Emoji / insignia"
-                value={achievementForm.icon}
-                onChange={(value) =>
-                  setAchievementForm((form) => ({ ...form, icon: value }))
-                }
-                placeholder="🏆"
-              />
-              <label className="block text-sm font-semibold text-ink">
-                Tipo de requisito
-                <select
-                  value={achievementForm.requirementType}
-                  onChange={(event) =>
-                    setAchievementForm((form) => ({
-                      ...form,
-                      requirementType: event.target.value,
-                    }))
-                  }
-                  className="mt-1.5 w-full rounded-2xl border border-line bg-soft px-4 py-3 text-sm text-ink outline-none focus:border-accent/60 focus:bg-white"
-                >
-                  {requirementOptions.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Field
-                label="Valor requerido"
-                type="number"
-                value={achievementForm.requirementValue}
-                onChange={(value) =>
-                  setAchievementForm((form) => ({
-                    ...form,
-                    requirementValue: value,
-                  }))
-                }
-              />
-              <Field
-                label="Puntos de recompensa"
-                type="number"
-                value={achievementForm.rewardPoints}
-                onChange={(value) =>
-                  setAchievementForm((form) => ({
-                    ...form,
-                    rewardPoints: value,
-                  }))
-                }
-              />
-              <Field
-                label="Orden"
-                type="number"
-                value={achievementForm.order}
-                onChange={(value) =>
-                  setAchievementForm((form) => ({ ...form, order: value }))
-                }
-              />
-            </div>
-            <label className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <input
-                type="checkbox"
-                checked={achievementForm.isActive}
-                onChange={(event) =>
-                  setAchievementForm((form) => ({
-                    ...form,
-                    isActive: event.target.checked,
-                  }))
-                }
-              />
-              Logro activo
-            </label>
             <div className="flex gap-2">
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => setAchievementForm(null)}
+                onClick={() => setPointsForm(null)}
               >
                 Cancelar
               </Button>
               <Button type="submit" className="flex-1" disabled={saving}>
-                {saving ? "Guardando…" : "Guardar logro"}
+                {saving ? "Guardando…" : "Guardar puntos"}
               </Button>
             </div>
           </form>
@@ -675,3 +584,4 @@ export default function RewardsAdminClient() {
     </div>
   );
 }
+
