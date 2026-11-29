@@ -6,14 +6,18 @@ import {
   BadgeCheck,
   Crown,
   Eye,
+  Gift,
+  Heart,
   MapPin,
   MessageCircle,
+  MessageSquare,
   Navigation,
   Phone,
   Search,
   Share2,
   Star,
   Store,
+  Ticket,
   UtensilsCrossed,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -26,8 +30,6 @@ const statusFilters = [
   { id: "suspended", label: "Suspendidos" },
   { id: "rejected", label: "Rechazados" },
 ];
-
-const adPositions = Array.from({ length: 10 }, (_, index) => index + 1);
 
 function statusTone(status) {
   if (status === "approved") return "open";
@@ -47,6 +49,13 @@ function normalize(value) {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
+}
+
+function formatMetricDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("es-VE", { dateStyle: "medium" }).format(date);
 }
 
 function MetricCard({ icon: Icon, label, value }) {
@@ -303,21 +312,17 @@ export default function BusinessesClient() {
                   Publicidad en promociones
                 </p>
                 <p className="text-[10px] leading-4 text-muted">
-                  Aparece en “Promociones destacadas” del inicio.
+                  Aparece en “Promociones destacadas”. El orden es aleatorio.
                 </p>
               </div>
               <select
-                value={
-                  business.featuredAd?.isActive
-                    ? String(business.featuredAd.position || 1)
-                    : ""
-                }
+                value={business.featuredAd?.isActive ? "mostrar" : ""}
                 onChange={(event) => {
                   const value = event.target.value;
                   updateBusiness(business, {
                     featuredAd: {
-                      isActive: value !== "",
-                      position: value === "" ? 1 : Number(value),
+                      isActive: value === "mostrar",
+                      position: business.featuredAd?.position || 1,
                     },
                   });
                 }}
@@ -325,11 +330,7 @@ export default function BusinessesClient() {
                 className="min-h-9 shrink-0 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-accent/60"
               >
                 <option value="">No mostrar</option>
-                {adPositions.map((position) => (
-                  <option key={position} value={position}>
-                    Posición {position}
-                  </option>
-                ))}
+                <option value="mostrar">Mostrar</option>
               </select>
             </div>
           </article>
@@ -447,6 +448,46 @@ export default function BusinessesClient() {
                   </p>
                 </div>
 
+                <div className="rounded-2xl border border-dashed border-accent/30 bg-accent-tint/40 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-ink">
+                      Base de métricas premium
+                    </p>
+                    <Pill tone="beige">Solo admin</Pill>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-5 text-muted">
+                    Se usarán cuando se activen los beneficios premium. Por
+                    ahora solo se muestran en administración.
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    <MetricCard
+                      icon={Eye}
+                      label="Visitas registradas"
+                      value={metricsData.premium?.visits}
+                    />
+                    <MetricCard
+                      icon={Star}
+                      label="Votos de platos"
+                      value={metricsData.premium?.votes}
+                    />
+                    <MetricCard
+                      icon={Heart}
+                      label="Favoritos"
+                      value={metricsData.premium?.favorites}
+                    />
+                    <MetricCard
+                      icon={Gift}
+                      label="Cupones adquiridos"
+                      value={metricsData.premium?.couponsAcquired}
+                    />
+                    <MetricCard
+                      icon={Ticket}
+                      label="Canjes usados"
+                      value={metricsData.premium?.couponsRedeemed}
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <p className="text-sm font-semibold text-ink">
                     Platos más compartidos
@@ -473,6 +514,53 @@ export default function BusinessesClient() {
                   ) : (
                     <p className="mt-2 text-xs text-muted">
                       Aún no hay platos compartidos en este periodo.
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <div className="flex items-center gap-2">
+                    <MessageSquare
+                      className="h-4 w-4 text-accent"
+                      aria-hidden="true"
+                    />
+                    <p className="text-sm font-semibold text-ink">
+                      Comentarios y sugerencias
+                    </p>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-5 text-muted">
+                    Solo visibles para administración. El negocio los verá al
+                    activar premium.
+                  </p>
+                  {metricsData.comments?.length ? (
+                    <div className="mt-2 grid gap-2">
+                      {metricsData.comments.map((comment) => (
+                        <div
+                          key={comment.id}
+                          className="rounded-2xl border border-line bg-white p-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-ink">
+                              {comment.productEmoji} {comment.productName}
+                            </p>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted">
+                              <Star className="h-3 w-3 fill-mustard text-mustard" />
+                              {comment.score}/5
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs leading-5 text-ink">
+                            “{comment.comment}”
+                          </p>
+                          <p className="mt-1 text-[10px] text-muted">
+                            {comment.userName} ·{" "}
+                            {formatMetricDate(comment.createdAt)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-muted">
+                      Aún no hay comentarios en este negocio.
                     </p>
                   )}
                 </div>

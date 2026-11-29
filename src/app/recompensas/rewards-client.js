@@ -28,6 +28,7 @@ const emptyCoupon = {
   description: "",
   emoji: "🎁",
   pointsCost: "50",
+  discountPercent: "0",
   stock: "10",
   perUserLimit: "1",
   validityDays: "30",
@@ -109,6 +110,7 @@ export default function RewardsAdminClient() {
       description: coupon.description || "",
       emoji: coupon.emoji || "🎁",
       pointsCost: String(coupon.pointsCost),
+      discountPercent: String(coupon.discountPercent || 0),
       stock: String(coupon.stock),
       perUserLimit: String(coupon.perUserLimit),
       validityDays: String(coupon.validityDays),
@@ -173,6 +175,7 @@ export default function RewardsAdminClient() {
         description: couponForm.description,
         emoji: couponForm.emoji,
         pointsCost: Number(couponForm.pointsCost),
+        discountPercent: Number(couponForm.discountPercent),
         stock: Number(couponForm.stock),
         perUserLimit: Number(couponForm.perUserLimit),
         validityDays: Number(couponForm.validityDays),
@@ -377,10 +380,21 @@ export default function RewardsAdminClient() {
                               ? "Pausado"
                               : "Finalizado"}
                         </Pill>
+                        {coupon.discountPercent ? (
+                          <Pill tone="red">-{coupon.discountPercent}%</Pill>
+                        ) : null}
                       </div>
                       <p className="mt-0.5 text-xs text-muted">
                         {coupon.business?.name || "Negocio"} ·{" "}
-                        {coupon.pointsCost} puntos
+                        {coupon.finalPointsCost} puntos
+                        {coupon.discountPercent ? (
+                          <>
+                            {" "}
+                            <span className="line-through opacity-60">
+                              {coupon.pointsCost}
+                            </span>
+                          </>
+                        ) : null}
                       </p>
                       <p className="mt-1 text-[11px] text-muted">
                         Stock: {coupon.stock} · Adquiridos:{" "}
@@ -497,7 +511,7 @@ export default function RewardsAdminClient() {
               }
               placeholder="Qué incluye el cupón y condiciones"
             />
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-4">
               <Field
                 label="Costo en puntos"
                 type="number"
@@ -505,6 +519,18 @@ export default function RewardsAdminClient() {
                 onChange={(value) =>
                   setCouponForm((form) => ({ ...form, pointsCost: value }))
                 }
+              />
+              <Field
+                label="Descuento (%)"
+                type="number"
+                value={couponForm.discountPercent}
+                onChange={(value) =>
+                  setCouponForm((form) => ({
+                    ...form,
+                    discountPercent: value,
+                  }))
+                }
+                helper="0 = sin descuento"
               />
               <Field
                 label="Stock"
