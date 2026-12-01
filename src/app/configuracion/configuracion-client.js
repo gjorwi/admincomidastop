@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { Check, Ruler, Settings2 } from "lucide-react";
+import { Check, Globe, Ruler, Settings2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { Button, ErrorNotice, SectionTitle } from "@/components/ui";
 
@@ -28,12 +28,19 @@ export default function ConfiguracionClient() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
+  const [comingSoonDraft, setComingSoonDraft] = useState(null);
+  const [savingVisibility, setSavingVisibility] = useState(false);
+  const [visibilitySaved, setVisibilitySaved] = useState(false);
+  const [visibilityError, setVisibilityError] = useState("");
 
   const radius =
     radiusDraft ??
     (settings?.scanRadiusMeters !== undefined
       ? String(settings.scanRadiusMeters)
       : "");
+
+  const comingSoon =
+    comingSoonDraft ?? settings?.comingSoonEnabled ?? true;
 
   const saveSettings = async (event) => {
     event.preventDefault();
@@ -67,6 +74,29 @@ export default function ConfiguracionClient() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveVisibility = async (event) => {
+    event.preventDefault();
+    setVisibilitySaved(false);
+    setVisibilityError("");
+
+    setSavingVisibility(true);
+    try {
+      const payload = await apiFetch("/admin/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ comingSoonEnabled: comingSoon }),
+      });
+      await mutate("/admin/settings");
+      setComingSoonDraft(payload.settings.comingSoonEnabled);
+      setVisibilitySaved(true);
+    } catch (saveError) {
+      setVisibilityError(
+        saveError.message || "No se pudo guardar la visibilidad del sitio.",
+      );
+    } finally {
+      setSavingVisibility(false);
     }
   };
 
@@ -181,6 +211,77 @@ export default function ConfiguracionClient() {
           24 horas.
         </p>
       </div>
+
+      <SectionTitle
+        title="Acceso al sitio público"
+        description="Controla si los visitantes ven la aplicación o la pantalla de lanzamiento."
+      />
+
+      <form
+        onSubmit={saveVisibility}
+        className="rounded-[24px] border border-line/70 bg-white/70 p-4 shadow-sm sm:p-5"
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-tint text-accent">
+            <Globe className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-ink">
+              Pantalla &quot;Muy pronto&quot;
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-muted">
+              Mientras esté activa, el sitio de clientes muestra el aviso de
+              lanzamiento y oculta la aplicación. Desactívala para publicar
+              comidasTop.
+            </p>
+          </div>
+        </div>
+
+        <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl bg-soft px-4 py-3">
+          <input
+            type="checkbox"
+            checked={comingSoon}
+            disabled={isLoading || savingVisibility}
+            onChange={(event) => {
+              setVisibilitySaved(false);
+              setComingSoonDraft(event.target.checked);
+            }}
+            className="mt-0.5 h-5 w-5 shrink-0 accent-[#c9410f]"
+          />
+          <span>
+            <span className="block text-sm font-semibold text-ink">
+              Mostrar pantalla &quot;Muy pronto&quot;
+            </span>
+            <span className="mt-0.5 block text-xs leading-5 text-muted">
+              {comingSoon
+                ? "Los visitantes no pueden acceder a la aplicación."
+                : "La aplicación está visible para todos los visitantes."}
+            </span>
+          </span>
+        </label>
+
+        {visibilityError ? (
+          <p className="mt-4 text-sm font-semibold text-accent">
+            {visibilityError}
+          </p>
+        ) : null}
+
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <Button
+            type="submit"
+            disabled={savingVisibility || isLoading}
+            variant={comingSoon ? "primary" : "secondary"}
+          >
+            {savingVisibility ? "Guardando…" : "Guardar visibilidad"}
+          </Button>
+          {visibilitySaved ? (
+            <span className="inline-flex items-center gap-1 text-sm font-semibold text-open">
+              <Check className="h-4 w-4" aria-hidden="true" />
+              Guardado
+            </span>
+          ) : null}
+        </div>
+      </form>
     </div>
   );
 }
