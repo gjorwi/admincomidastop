@@ -30,6 +30,9 @@ export default function ConfiguracionClient() {
   } = useSWR("/admin/storage/status", apiFetch);
   const settings = data?.settings;
   const storage = storageData?.storage;
+  const [checkingStorage, setCheckingStorage] = useState(false);
+  const [storageCheck, setStorageCheck] = useState(null);
+  const [storageCheckError, setStorageCheckError] = useState("");
   const [radiusDraft, setRadiusDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -80,6 +83,22 @@ export default function ConfiguracionClient() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const testStorage = async () => {
+    setCheckingStorage(true);
+    setStorageCheck(null);
+    setStorageCheckError("");
+    try {
+      const result = await apiFetch("/admin/storage/check");
+      setStorageCheck(result);
+    } catch (error) {
+      setStorageCheckError(
+        error.message || "No se pudo comprobar la conexión con R2.",
+      );
+    } finally {
+      setCheckingStorage(false);
     }
   };
 
@@ -337,8 +356,37 @@ export default function ConfiguracionClient() {
                 ? `Bucket: ${storage.bucket} · ${storage.publicBaseUrl}`
                 : "Mientras tanto, las imágenes se guardan como base64 en MongoDB."}
             </p>
+            {storage.error ? (
+              <p className="mt-1 font-semibold">{storage.error}</p>
+            ) : null}
           </div>
         ) : null}
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={testStorage}
+            disabled={checkingStorage}
+          >
+            {checkingStorage ? "Probando…" : "Probar conexión"}
+          </Button>
+          {storageCheck?.ok ? (
+            <span className="text-sm font-semibold text-open">
+              R2 responde correctamente
+            </span>
+          ) : null}
+          {storageCheck && !storageCheck.ok ? (
+            <span className="text-sm font-semibold text-accent">
+              {storageCheck.error || "No se pudo conectar con R2."}
+            </span>
+          ) : null}
+          {storageCheckError ? (
+            <span className="text-sm font-semibold text-accent">
+              {storageCheckError}
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
   );
