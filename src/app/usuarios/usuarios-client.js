@@ -9,6 +9,9 @@ import {
   Mail,
   Search,
   ShieldCheck,
+  Star,
+  Target,
+  TrendingUp,
   UserPlus,
   UserRound,
 } from "lucide-react";
@@ -19,6 +22,7 @@ import {
   Field,
   Modal,
   Pill,
+  StatCard,
 } from "@/components/ui";
 
 const emptyForm = { name: "", email: "", password: "" };
@@ -44,6 +48,15 @@ function formatDate(value) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+const numberFormatter = new Intl.NumberFormat("es-VE", {
+  maximumFractionDigits: 1,
+});
+
+function formatNumber(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? numberFormatter.format(number) : "0";
 }
 
 function roleLabel(role) {
@@ -194,6 +207,23 @@ function UserRow({ user, index, onSelect, onToggleStatus }) {
           <span className="block truncate text-xs text-muted">
             {user.email}
           </span>
+          {user.role === "client" ? (
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] leading-4 text-muted">
+              <span className="inline-flex items-center gap-1 font-semibold text-ink">
+                <Star
+                  className="h-3 w-3 fill-mustard text-mustard"
+                  aria-hidden="true"
+                />
+                {formatNumber(user.points)} pts
+              </span>
+              <span>Día {formatNumber(user.daysSinceRegistration)}</span>
+              <span>{formatNumber(user.pointsPerDay)}/día</span>
+              <span>Máx. {formatNumber(user.maxExpectedPoints)}</span>
+              {user.aboveExpected ? (
+                <span className="font-semibold text-accent">Por encima</span>
+              ) : null}
+            </span>
+          ) : null}
         </span>
         <span className="shrink-0 text-[11px] font-semibold text-accent sm:hidden">
           Ver
@@ -284,6 +314,29 @@ export default function UsersClient() {
     () => users.filter((user) => user.role === "client"),
     [users],
   );
+  const clientSummary = useMemo(() => {
+    const total = clientUsers.length;
+    const totalPoints = clientUsers.reduce(
+      (sum, user) => sum + (Number(user.points) || 0),
+      0,
+    );
+    const totalMax = clientUsers.reduce(
+      (sum, user) => sum + (Number(user.maxExpectedPoints) || 0),
+      0,
+    );
+    const totalDays = clientUsers.reduce(
+      (sum, user) => sum + (Number(user.daysSinceRegistration) || 1),
+      0,
+    );
+    return {
+      total,
+      totalPoints,
+      averagePoints: total ? totalPoints / total : 0,
+      averageMax: total ? totalMax / total : 0,
+      averageDays: total ? totalDays / total : 0,
+      aboveExpected: clientUsers.filter((user) => user.aboveExpected).length,
+    };
+  }, [clientUsers]);
   const filteredAdminUsers = useMemo(
     () =>
       filterUsers(adminUsers, {
@@ -408,7 +461,8 @@ export default function UsersClient() {
       </h1>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
         Gestiona las cuentas de administración, negocios y clientes. Las cuentas
-        de negocio se crean al aprobar una solicitud.
+        de negocio se crean al aprobar una solicitud. En Clientes puedes ver los
+        puntos obtenidos y el máximo esperado según los días de registro.
       </p>
 
       <ErrorNotice error={error} className="mt-5" />
@@ -515,7 +569,49 @@ export default function UsersClient() {
           aria-labelledby="tab-clients"
           className="mt-4"
         >
-          <p className="text-sm text-muted">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Clientes registrados"
+              value={formatNumber(clientSummary.total)}
+              icon={UserRound}
+              tone="beige"
+            />
+            <StatCard
+              label="Puntos totales"
+              value={formatNumber(clientSummary.totalPoints)}
+              icon={Star}
+              tone="amber"
+            />
+            <StatCard
+              label="Promedio por cliente"
+              value={formatNumber(clientSummary.averagePoints)}
+              icon={TrendingUp}
+              tone="green"
+            />
+            <StatCard
+              label="Máx. esperado promedio"
+              value={formatNumber(clientSummary.averageMax)}
+              icon={Target}
+              tone="accent"
+            />
+          </div>
+
+          <p className="mt-2 text-[11px] leading-5 text-muted">
+            Días promedio de los clientes:{" "}
+            {formatNumber(clientSummary.averageDays)}. Máximo esperado = 10
+            puntos de bienvenida + 40 puntos por día transcurrido. No incluye
+            logros.
+          </p>
+
+          {clientSummary.aboveExpected > 0 ? (
+            <p className="mt-1 text-xs font-semibold text-accent">
+              {clientSummary.aboveExpected} cliente
+              {clientSummary.aboveExpected === 1 ? "" : "s"} por encima del
+              máximo esperado.
+            </p>
+          ) : null}
+
+          <p className="mt-4 text-sm text-muted">
             {filteredClientUsers.length} de {clientUsers.length} clientes
           </p>
 
@@ -600,6 +696,41 @@ export default function UsersClient() {
                 </span>
               </p>
             </div>
+
+            {selectedUser.role === "client" ? (
+              <div className="rounded-2xl bg-amber-tint p-4 text-sm text-[#6a4700]">
+                <p className="flex items-center gap-2 font-semibold">
+                  <Star className="h-4 w-4" aria-hidden="true" />
+                  {formatNumber(selectedUser.points)} puntos
+                </p>
+                <div className="mt-2 grid gap-1 text-xs leading-5 sm:grid-cols-2">
+                  <p>
+                    Días desde el registro:{" "}
+                    <strong>{formatNumber(selectedUser.daysSinceRegistration)}</strong>
+                  </p>
+                  <p>
+                    Promedio diario:{" "}
+                    <strong>{formatNumber(selectedUser.pointsPerDay)}</strong>
+                  </p>
+                  <p>
+                    Máximo esperado:{" "}
+                    <strong>{formatNumber(selectedUser.maxExpectedPoints)}</strong>
+                  </p>
+                  <p>
+                    Estado:{" "}
+                    <strong>
+                      {selectedUser.aboveExpected
+                        ? "Por encima del máximo"
+                        : "Dentro del máximo"}
+                    </strong>
+                  </p>
+                </div>
+                <p className="mt-2 text-[11px] leading-4">
+                  El máximo se calcula con 2 negocios/día × 20 puntos + 10 de
+                  bienvenida. No incluye logros.
+                </p>
+              </div>
+            ) : null}
           </div>
 
           <div className="mt-5 flex flex-wrap gap-2">
