@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { Check, Globe, Ruler, Settings2 } from "lucide-react";
+import { Check, Cloud, Globe, Ruler, Settings2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { Button, ErrorNotice, SectionTitle } from "@/components/ui";
 
@@ -23,7 +23,13 @@ function formatDate(value) {
 export default function ConfiguracionClient() {
   const { mutate } = useSWRConfig();
   const { data, error, isLoading } = useSWR("/admin/settings", apiFetch);
+  const {
+    data: storageData,
+    error: storageError,
+    isLoading: storageLoading,
+  } = useSWR("/admin/storage/status", apiFetch);
   const settings = data?.settings;
+  const storage = storageData?.storage;
   const [radiusDraft, setRadiusDraft] = useState(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -282,6 +288,58 @@ export default function ConfiguracionClient() {
           ) : null}
         </div>
       </form>
+
+      <SectionTitle
+        title="Almacenamiento de imágenes"
+        description="Cloudflare R2 guarda las dos versiones WebP de portadas, logos y platos."
+      />
+
+      <div className="rounded-[24px] border border-line/70 bg-white/70 p-4 shadow-sm sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-tint text-accent">
+            <Cloud className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-ink">Cloudflare R2</h2>
+            <p className="mt-1 text-xs leading-5 text-muted">
+              Las imágenes se sirven desde el CDN de Cloudflare. El tráfico de
+              salida de R2 no genera costo.
+            </p>
+          </div>
+        </div>
+
+        {storageError ? (
+          <p className="mt-4 text-sm font-semibold text-accent">
+            {storageError.message ||
+              "No se pudo consultar el estado del almacenamiento."}
+          </p>
+        ) : null}
+
+        {storageLoading ? (
+          <p className="mt-4 text-sm text-muted">Consultando estado…</p>
+        ) : null}
+
+        {!storageLoading && storage ? (
+          <div
+            className={`mt-4 rounded-2xl px-4 py-3 text-xs leading-5 ${
+              storage.configured
+                ? "bg-green-tint text-open"
+                : "bg-soft text-muted"
+            }`}
+          >
+            <p className="font-semibold">
+              {storage.configured
+                ? "Almacenamiento configurado"
+                : "Almacenamiento no configurado"}
+            </p>
+            <p className="mt-1">
+              {storage.configured
+                ? `Bucket: ${storage.bucket} · ${storage.publicBaseUrl}`
+                : "Mientras tanto, las imágenes se guardan como base64 en MongoDB."}
+            </p>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
