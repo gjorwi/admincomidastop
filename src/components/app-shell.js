@@ -8,6 +8,7 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Settings2,
   Store,
   Trophy,
@@ -19,6 +20,7 @@ const navigation = [
   { href: "/", label: "Resumen", icon: LayoutDashboard },
   { href: "/solicitudes", label: "Solicitudes", icon: Inbox },
   { href: "/negocios", label: "Negocios", icon: Store },
+  { href: "/comentarios", label: "Comentarios", icon: MessageSquare },
   { href: "/usuarios", label: "Usuarios", icon: Users },
   { href: "/recompensas", label: "Recompensas", icon: Gift },
   { href: "/rankings", label: "Rankings", icon: Trophy },
@@ -171,14 +173,14 @@ export function AppShell({ children }) {
               <Link
                 key={href}
                 href={href}
-                className={`flex min-h-[58px] flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[10px] font-semibold transition ${
+                className={`flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 text-[10px] font-semibold transition ${
                   active
                     ? "bg-accent text-white"
                     : "text-muted hover:bg-soft hover:text-ink"
                 }`}
               >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                {label}
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="w-full truncate text-center">{label}</span>
               </Link>
             );
           })}
