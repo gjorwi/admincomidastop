@@ -4,10 +4,13 @@ import { useMemo, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import {
   BadgeCheck,
+  CalendarDays,
+  ClipboardList,
   Crown,
   Eye,
   Gift,
   Heart,
+  Mail,
   MapPin,
   MessageCircle,
   MessageSquare,
@@ -18,6 +21,7 @@ import {
   Star,
   Store,
   Ticket,
+  UserRound,
   UtensilsCrossed,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
@@ -44,6 +48,13 @@ function statusLabel(status) {
   return "Pendiente";
 }
 
+function accountStatusLabel(status) {
+  if (status === "active") return "Activa";
+  if (status === "pending") return "Pendiente";
+  if (status === "suspended") return "Suspendida";
+  return status || "—";
+}
+
 function normalize(value) {
   return String(value || "")
     .toLowerCase()
@@ -56,6 +67,27 @@ function formatMetricDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat("es-VE", { dateStyle: "medium" }).format(date);
+}
+
+function formatDateTime(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("es-VE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function DetailRow({ label, value, className = "" }) {
+  return (
+    <div className={className}>
+      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+        {label}
+      </p>
+      <p className="mt-0.5 break-words text-sm text-ink">{value || "—"}</p>
+    </div>
+  );
 }
 
 function MetricCard({ icon: Icon, label, value }) {
@@ -76,6 +108,7 @@ export default function BusinessesClient() {
   const businesses = useMemo(() => data?.businesses || [], [data]);
   const [status, setStatus] = useState("todos");
   const [query, setQuery] = useState("");
+  const [detailsBusiness, setDetailsBusiness] = useState(null);
   const [metricsBusiness, setMetricsBusiness] = useState(null);
   const [metricsRange, setMetricsRange] = useState(30);
   const {
@@ -103,6 +136,12 @@ export default function BusinessesClient() {
           business.parish,
           business.sector,
           business.address,
+          business.phone,
+          business.whatsapp,
+          business.owner?.name,
+          business.owner?.email,
+          business.request?.ownerName,
+          business.request?.email,
         ].join(" "),
       );
       return haystack.includes(term);
@@ -148,7 +187,7 @@ export default function BusinessesClient() {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar por nombre, categoría o zona"
+            placeholder="Buscar por negocio, propietario, correo o zona"
             aria-label="Buscar negocios"
             className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
           />
@@ -216,6 +255,27 @@ export default function BusinessesClient() {
                     business.sector,
                   ].filter(Boolean).join(" · ") || business.zone}
                 </p>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+                  <span className="inline-flex min-w-0 items-center gap-1">
+                    <UserRound className="h-3.5 w-3.5 shrink-0 text-accent" />
+                    <span className="truncate">
+                      {business.owner?.name || "Sin propietario asignado"}
+                    </span>
+                  </span>
+                  {business.owner?.email ? (
+                    <span className="inline-flex min-w-0 items-center gap-1">
+                      <Mail className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{business.owner.email}</span>
+                    </span>
+                  ) : null}
+                  <span className="inline-flex items-center gap-1">
+                    <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+                    Registrado{" "}
+                    {formatMetricDate(
+                      business.registration?.createdAt || business.createdAt,
+                    )}
+                  </span>
+                </div>
               </div>
               <Pill tone={statusTone(business.status)}>
                 {statusLabel(business.status)}
@@ -270,11 +330,23 @@ export default function BusinessesClient() {
                 variant="outline"
                 onClick={() => {
                   setMetricsRange(30);
+                  setDetailsBusiness(null);
                   setMetricsBusiness(business);
                 }}
               >
                 <Eye className="h-4 w-4" aria-hidden="true" />
                 Ver métricas
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setMetricsBusiness(null);
+                  setDetailsBusiness(business);
+                }}
+              >
+                <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                Ver detalles
               </Button>
               <Button
                 type="button"
@@ -350,6 +422,241 @@ export default function BusinessesClient() {
         La verificación confirma los datos del local; no modifica su puntuación
         ni su posición en los rankings.
       </div>
+
+      {detailsBusiness ? (
+        <Modal
+          title={`Detalles de ${detailsBusiness.name}`}
+          description="Propietario, datos de registro y contacto del negocio."
+          onClose={() => setDetailsBusiness(null)}
+          size="wide"
+        >
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <Pill tone={statusTone(detailsBusiness.status)}>
+                {statusLabel(detailsBusiness.status)}
+              </Pill>
+              {detailsBusiness.isVerified ? (
+                <Pill tone="open">Verificado</Pill>
+              ) : (
+                <Pill tone="beige">Sin verificar</Pill>
+              )}
+              {detailsBusiness.premiumPlan === "premium" ? (
+                <Pill tone="amber">
+                  <Crown className="mr-1 h-3 w-3" />
+                  Premium
+                </Pill>
+              ) : null}
+            </div>
+
+            <section className="rounded-2xl border border-line bg-white p-4">
+              <div className="flex items-center gap-2">
+                <UserRound className="h-4 w-4 text-accent" />
+                <h3 className="text-sm font-semibold text-ink">
+                  Propietario / cuenta
+                </h3>
+              </div>
+              {detailsBusiness.owner ? (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <DetailRow
+                    label="Nombre"
+                    value={detailsBusiness.owner.name}
+                  />
+                  <DetailRow
+                    label="Correo"
+                    value={detailsBusiness.owner.email}
+                  />
+                  <DetailRow
+                    label="Estado de la cuenta"
+                    value={accountStatusLabel(detailsBusiness.owner.status)}
+                  />
+                  <DetailRow
+                    label="Cuenta creada"
+                    value={formatDateTime(detailsBusiness.owner.createdAt)}
+                  />
+                  <DetailRow
+                    label="Último acceso"
+                    value={formatDateTime(detailsBusiness.owner.lastLoginAt)}
+                  />
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-muted">
+                  Este negocio no tiene un usuario propietario asignado.
+                </p>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-line bg-white p-4">
+              <div className="flex items-center gap-2">
+                <Store className="h-4 w-4 text-accent" />
+                <h3 className="text-sm font-semibold text-ink">
+                  Datos del negocio
+                </h3>
+              </div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <DetailRow label="Categoría" value={detailsBusiness.category} />
+                <DetailRow
+                  label="Estado"
+                  value={statusLabel(detailsBusiness.status)}
+                />
+                <DetailRow label="Teléfono" value={detailsBusiness.phone} />
+                <DetailRow label="WhatsApp" value={detailsBusiness.whatsapp} />
+                <DetailRow
+                  label="Delivery"
+                  value={detailsBusiness.hasDelivery ? "Sí" : "No"}
+                />
+                <DetailRow
+                  label="Horario"
+                  value={detailsBusiness.hours || "No indicado"}
+                />
+                <DetailRow
+                  label="Registrado en la plataforma"
+                  value={formatDateTime(
+                    detailsBusiness.registration?.createdAt ||
+                      detailsBusiness.createdAt,
+                  )}
+                />
+                <DetailRow
+                  label="Última actualización"
+                  value={formatDateTime(detailsBusiness.registration?.updatedAt)}
+                />
+                <DetailRow
+                  className="sm:col-span-2"
+                  label="Dirección"
+                  value={detailsBusiness.address}
+                />
+                <DetailRow
+                  className="sm:col-span-2"
+                  label="Zona"
+                  value={
+                    [
+                      detailsBusiness.municipality,
+                      detailsBusiness.parish,
+                      detailsBusiness.sector,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || detailsBusiness.zone
+                  }
+                />
+                <DetailRow
+                  className="sm:col-span-2"
+                  label="Coordenadas"
+                  value={
+                    detailsBusiness.location?.lat != null &&
+                    detailsBusiness.location?.lng != null
+                      ? `${detailsBusiness.location.lat}, ${detailsBusiness.location.lng}`
+                      : "Sin ubicación registrada"
+                  }
+                />
+                <DetailRow
+                  className="sm:col-span-2"
+                  label="Identificador público"
+                  value={detailsBusiness.id}
+                />
+              </div>
+              {detailsBusiness.description ? (
+                <div className="mt-3 rounded-2xl bg-soft p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    Descripción
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-ink">
+                    {detailsBusiness.description}
+                  </p>
+                </div>
+              ) : null}
+            </section>
+
+            <section className="rounded-2xl border border-line bg-white p-4">
+              <div className="flex items-center gap-2">
+                <ClipboardList className="h-4 w-4 text-accent" />
+                <h3 className="text-sm font-semibold text-ink">
+                  Datos de registro / solicitud
+                </h3>
+              </div>
+              {detailsBusiness.request ? (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <DetailRow
+                    label="Solicitud creada"
+                    value={formatDateTime(detailsBusiness.request.createdAt)}
+                  />
+                  <DetailRow
+                    label="Nombre en la solicitud"
+                    value={detailsBusiness.request.ownerName}
+                  />
+                  <DetailRow
+                    label="Correo de la solicitud"
+                    value={detailsBusiness.request.email}
+                  />
+                  <DetailRow
+                    label="Teléfono de la solicitud"
+                    value={detailsBusiness.request.phone}
+                  />
+                  <DetailRow
+                    label="WhatsApp de la solicitud"
+                    value={detailsBusiness.request.whatsapp}
+                  />
+                  <DetailRow
+                    label="Términos aceptados"
+                    value={formatDateTime(
+                      detailsBusiness.request.termsAcceptedAt,
+                    )}
+                  />
+                  <DetailRow
+                    label="Revisada"
+                    value={formatDateTime(detailsBusiness.request.reviewedAt)}
+                  />
+                  <DetailRow
+                    label="Revisada por"
+                    value={detailsBusiness.request.reviewedByName}
+                  />
+                  <DetailRow
+                    className="sm:col-span-2"
+                    label="Notas de la solicitud"
+                    value={detailsBusiness.request.notes}
+                  />
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-muted">
+                  No hay una solicitud aprobada asociada a este negocio.
+                </p>
+              )}
+            </section>
+
+            <div className="flex flex-wrap gap-2">
+              {detailsBusiness.owner?.email ? (
+                <a
+                  href={`mailto:${detailsBusiness.owner.email}`}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full bg-beige px-4 text-sm font-semibold text-ink transition hover:bg-[#ebe0d4]"
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  Enviar correo
+                </a>
+              ) : null}
+              {detailsBusiness.whatsapp ? (
+                <a
+                  href={`https://wa.me/${String(
+                    detailsBusiness.whatsapp,
+                  ).replace(/\D/g, "")}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full bg-beige px-4 text-sm font-semibold text-ink transition hover:bg-[#ebe0d4]"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  WhatsApp
+                </a>
+              ) : null}
+              {detailsBusiness.phone ? (
+                <a
+                  href={`tel:${detailsBusiness.phone}`}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-full bg-beige px-4 text-sm font-semibold text-ink transition hover:bg-[#ebe0d4]"
+                >
+                  <Phone className="h-4 w-4" aria-hidden="true" />
+                  Llamar
+                </a>
+              ) : null}
+            </div>
+          </div>
+        </Modal>
+      ) : null}
 
       {metricsBusiness ? (
         <Modal
