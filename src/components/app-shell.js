@@ -74,7 +74,7 @@ export function AppShell({ children }) {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex min-h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex min-h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 min-[1800px]:max-w-[1800px]">
           <Link
             href="/"
             aria-label="comidasTop Admin, ir al inicio"
@@ -92,14 +92,14 @@ export function AppShell({ children }) {
               <span className="text-ink">comidas</span>
               <span className="text-accent">Top</span>
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
+            <span className="hidden text-[10px] font-semibold uppercase tracking-[0.16em] text-muted sm:inline">
               Admin
             </span>
           </Link>
 
           <nav
             aria-label="Navegación de administración"
-            className="hidden items-center gap-1 lg:flex"
+            className="hidden min-w-0 items-center gap-1 lg:flex"
           >
             {navigation.map(({ href, label, icon: Icon }) => {
               const active = isActive(pathname, href);
@@ -107,6 +107,8 @@ export function AppShell({ children }) {
                 <Link
                   key={href}
                   href={href}
+                  aria-label={label}
+                  title={label}
                   className={`flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
                     active
                       ? "bg-accent text-white"
@@ -114,12 +116,14 @@ export function AppShell({ children }) {
                   }`}
                 >
                   <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                  {label}
+                  <span className="hidden min-[1800px]:inline">{label}</span>
                 </Link>
               );
             })}
             <Link
               href="/configuracion"
+              aria-label="Configuración"
+              title="Configuración"
               className={`flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition ${
                 isActive(pathname, "/configuracion")
                   ? "bg-accent text-white"
@@ -127,18 +131,18 @@ export function AppShell({ children }) {
               }`}
             >
               <Settings2 className="h-[18px] w-[18px]" aria-hidden="true" />
-              Configuración
+              <span className="hidden min-[1800px]:inline">Configuración</span>
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2">
-            <span className="hidden max-w-[180px] truncate text-xs font-medium text-muted sm:block">
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden max-w-[160px] truncate text-xs font-medium text-muted sm:block">
               {user.name}
             </span>
             <Link
               href="/configuracion"
               aria-label="Abrir configuración"
-              className={`flex h-10 w-10 items-center justify-center rounded-full transition lg:hidden ${
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition lg:hidden ${
                 isActive(pathname, "/configuracion")
                   ? "bg-accent text-white"
                   : "text-muted hover:bg-beige hover:text-ink"
@@ -149,7 +153,7 @@ export function AppShell({ children }) {
             <button
               type="button"
               onClick={logout}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-muted transition hover:bg-beige hover:text-ink"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-beige hover:text-ink"
               aria-label="Cerrar sesión"
             >
               <LogOut className="h-4 w-4" />
@@ -158,7 +162,7 @@ export function AppShell({ children }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 sm:px-6 md:pb-14">
+      <main className="mx-auto w-full max-w-7xl px-4 pb-28 pt-5 sm:px-6 lg:pb-14 min-[1800px]:max-w-[1800px]">
         {children}
       </main>
 
