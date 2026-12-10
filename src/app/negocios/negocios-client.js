@@ -157,6 +157,15 @@ export default function BusinessesClient() {
     await mutate("/admin/stats");
   };
 
+  const updateValidationMode = async (business, validationMode) => {
+    await updateBusiness(business, { validationMode });
+    setDetailsBusiness((current) =>
+      current && current._id === business._id
+        ? { ...current, validationMode }
+        : current,
+    );
+  };
+
   return (
     <div>
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent">
@@ -277,9 +286,22 @@ export default function BusinessesClient() {
                   </span>
                 </div>
               </div>
-              <Pill tone={statusTone(business.status)}>
-                {statusLabel(business.status)}
-              </Pill>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                <Pill tone={statusTone(business.status)}>
+                  {statusLabel(business.status)}
+                </Pill>
+                <Pill
+                  tone={
+                    business.validationMode === "delivery_code"
+                      ? "amber"
+                      : "beige"
+                  }
+                >
+                  {business.validationMode === "delivery_code"
+                    ? "Código"
+                    : "GPS"}
+                </Pill>
+              </div>
             </div>
 
             <div className="mt-3 flex items-center justify-between rounded-2xl bg-soft px-3 py-2.5">
@@ -552,6 +574,30 @@ export default function BusinessesClient() {
                   label="Identificador público"
                   value={detailsBusiness.id}
                 />
+              </div>
+              <div className="mt-3 rounded-2xl border border-line bg-soft p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                  Validación de votos
+                </p>
+                <select
+                  value={detailsBusiness.validationMode || "gps"}
+                  onChange={(event) =>
+                    updateValidationMode(
+                      detailsBusiness,
+                      event.target.value,
+                    ).catch(() => {})
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink outline-none focus:border-accent/60"
+                >
+                  <option value="gps">GPS en el local</option>
+                  <option value="delivery_code">
+                    Código de entrega (sin GPS)
+                  </option>
+                </select>
+                <p className="mt-1 text-[11px] leading-5 text-muted">
+                  Usa “Código de entrega” para negocios sin local físico. El
+                  negocio genera los códigos desde su panel.
+                </p>
               </div>
               {detailsBusiness.description ? (
                 <div className="mt-3 rounded-2xl bg-soft p-3">
