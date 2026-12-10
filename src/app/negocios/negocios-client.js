@@ -157,11 +157,18 @@ export default function BusinessesClient() {
     await mutate("/admin/stats");
   };
 
-  const updateValidationMode = async (business, validationMode) => {
-    await updateBusiness(business, { validationMode });
+  const updateEstablishmentType = async (business, type) => {
+    const hasPhysicalLocation = type === "physical";
+    await updateBusiness(business, { hasPhysicalLocation });
     setDetailsBusiness((current) =>
       current && current._id === business._id
-        ? { ...current, validationMode }
+        ? {
+            ...current,
+            hasPhysicalLocation,
+            validationMode: hasPhysicalLocation
+              ? "gps"
+              : "delivery_code",
+          }
         : current,
     );
   };
@@ -292,14 +299,12 @@ export default function BusinessesClient() {
                 </Pill>
                 <Pill
                   tone={
-                    business.validationMode === "delivery_code"
-                      ? "amber"
-                      : "beige"
+                    business.hasPhysicalLocation === false ? "amber" : "beige"
                   }
                 >
-                  {business.validationMode === "delivery_code"
-                    ? "Código"
-                    : "GPS"}
+                  {business.hasPhysicalLocation === false
+                    ? "Solo delivery"
+                    : "Local físico"}
                 </Pill>
               </div>
             </div>
@@ -577,26 +582,28 @@ export default function BusinessesClient() {
               </div>
               <div className="mt-3 rounded-2xl border border-line bg-soft p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-                  Validación de votos
+                  Tipo de establecimiento
                 </p>
                 <select
-                  value={detailsBusiness.validationMode || "gps"}
+                  value={
+                    detailsBusiness.hasPhysicalLocation === false
+                      ? "delivery"
+                      : "physical"
+                  }
                   onChange={(event) =>
-                    updateValidationMode(
+                    updateEstablishmentType(
                       detailsBusiness,
                       event.target.value,
                     ).catch(() => {})
                   }
                   className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink outline-none focus:border-accent/60"
                 >
-                  <option value="gps">GPS en el local</option>
-                  <option value="delivery_code">
-                    Código de entrega (sin GPS)
-                  </option>
+                  <option value="physical">Local físico (GPS)</option>
+                  <option value="delivery">Solo delivery (código)</option>
                 </select>
                 <p className="mt-1 text-[11px] leading-5 text-muted">
-                  Usa “Código de entrega” para negocios sin local físico. El
-                  negocio genera los códigos desde su panel.
+                  Los negocios solo delivery no muestran “Cómo llegar” y validan
+                  los votos con código de entrega.
                 </p>
               </div>
               {detailsBusiness.description ? (

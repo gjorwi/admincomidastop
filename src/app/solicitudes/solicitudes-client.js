@@ -353,6 +353,12 @@ export default function RequestsClient() {
                   <p className="mt-1 text-xs text-muted">Categoría declarada: {requestDetail.categoryOther}</p>
                 ) : null}
                 <p className="mt-1 text-xs text-muted">
+                  Establecimiento:{" "}
+                  {requestDetail.hasPhysicalLocation === false
+                    ? "Solo delivery"
+                    : "Local físico"}
+                </p>
+                <p className="mt-1 text-xs text-muted">
                   Delivery: {requestDetail.hasDelivery ? "Sí" : "No"}
                 </p>
               </div>
