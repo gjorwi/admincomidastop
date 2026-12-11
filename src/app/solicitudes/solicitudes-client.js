@@ -99,6 +99,7 @@ export default function RequestsClient() {
       });
       await mutate(`/admin/requests?status=${status}`);
       await mutate("/admin/requests?status=pending");
+      await mutate("/admin/businesses");
       await mutate("/admin/stats");
       if (payload.credentials) {
         setCredentials(payload.credentials);

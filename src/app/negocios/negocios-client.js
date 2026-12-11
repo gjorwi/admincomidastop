@@ -10,6 +10,7 @@ import {
   Eye,
   Gift,
   Heart,
+  Loader2,
   Mail,
   MapPin,
   MessageCircle,
@@ -111,6 +112,8 @@ export default function BusinessesClient() {
   const [detailsBusiness, setDetailsBusiness] = useState(null);
   const [metricsBusiness, setMetricsBusiness] = useState(null);
   const [metricsRange, setMetricsRange] = useState(30);
+  const [updatingId, setUpdatingId] = useState("");
+  const [updateError, setUpdateError] = useState("");
   const {
     data: metricsData,
     error: metricsError,
@@ -157,6 +160,21 @@ export default function BusinessesClient() {
     await mutate("/admin/stats");
   };
 
+  const runBusinessUpdate = async (business, changes) => {
+    if (updatingId) return;
+    setUpdatingId(business._id);
+    setUpdateError("");
+    try {
+      await updateBusiness(business, changes);
+    } catch (error) {
+      setUpdateError(
+        error.message || "No se pudo actualizar el negocio.",
+      );
+    } finally {
+      setUpdatingId("");
+    }
+  };
+
   const updateEstablishmentType = async (business, type) => {
     const hasPhysicalLocation = type === "physical";
     await updateBusiness(business, { hasPhysicalLocation });
@@ -194,6 +212,14 @@ export default function BusinessesClient() {
       {error ? (
         <div className="rounded-[24px] bg-accent-tint p-4 text-sm text-accent">
           {error.message}
+        </div>
+      ) : null}
+      {updateError ? (
+        <div
+          role="alert"
+          className="mt-3 rounded-[24px] bg-accent-tint p-4 text-sm font-semibold text-accent"
+        >
+          {updateError}
         </div>
       ) : null}
 
@@ -325,27 +351,44 @@ export default function BusinessesClient() {
                 <Button
                   type="button"
                   variant="danger"
+                  disabled={updatingId === business._id}
                   onClick={() =>
-                    updateBusiness(business, { status: "suspended" })
+                    runBusinessUpdate(business, { status: "suspended" })
                   }
                 >
-                  Suspender
+                  {updatingId === business._id ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Guardando…
+                    </>
+                  ) : (
+                    "Suspender"
+                  )}
                 </Button>
               ) : (
                 <Button
                   type="button"
+                  disabled={updatingId === business._id}
                   onClick={() =>
-                    updateBusiness(business, { status: "approved" })
+                    runBusinessUpdate(business, { status: "approved" })
                   }
                 >
-                  Aprobar
+                  {updatingId === business._id ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Guardando…
+                    </>
+                  ) : (
+                    "Aprobar"
+                  )}
                 </Button>
               )}
               <Button
                 type="button"
                 variant="secondary"
+                disabled={updatingId === business._id}
                 onClick={() =>
-                  updateBusiness(business, {
+                  runBusinessUpdate(business, {
                     isVerified: !business.isVerified,
                   })
                 }
@@ -378,8 +421,9 @@ export default function BusinessesClient() {
               <Button
                 type="button"
                 variant="outline"
+                disabled={updatingId === business._id}
                 onClick={() =>
-                  updateBusiness(business, {
+                  runBusinessUpdate(business, {
                     premiumPlan:
                       business.premiumPlan === "premium" ? "none" : "premium",
                     premiumUntil:
@@ -396,6 +440,12 @@ export default function BusinessesClient() {
                   : "Dar premium"}
               </Button>
             </div>
+            {updatingId === business._id ? (
+              <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-accent">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Guardando cambios del negocio…
+              </p>
+            ) : null}
 
             {business.recognition?.status ? (
               <p className="mt-3 rounded-2xl bg-amber-tint p-3 text-[11px] leading-5 text-[#6a4700]">
@@ -416,9 +466,10 @@ export default function BusinessesClient() {
               </div>
               <select
                 value={business.featuredAd?.isActive ? "mostrar" : ""}
+                disabled={updatingId === business._id}
                 onChange={(event) => {
                   const value = event.target.value;
-                  updateBusiness(business, {
+                  runBusinessUpdate(business, {
                     featuredAd: {
                       isActive: value === "mostrar",
                       position: business.featuredAd?.position || 1,
@@ -426,7 +477,7 @@ export default function BusinessesClient() {
                   });
                 }}
                 aria-label={`Publicidad de ${business.name} en promociones destacadas`}
-                className="min-h-9 shrink-0 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-accent/60"
+                className="min-h-9 shrink-0 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-accent/60 disabled:opacity-60"
               >
                 <option value="">No mostrar</option>
                 <option value="mostrar">Mostrar</option>
