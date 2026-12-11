@@ -573,6 +573,12 @@ export default function BusinessesClient() {
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <DetailRow label="Categoría" value={detailsBusiness.category} />
                 <DetailRow
+                  label="Categorías declaradas"
+                  value={(detailsBusiness.offeredCategories || [])
+                    .map((category) => category.label)
+                    .join(" · ")}
+                />
+                <DetailRow
                   label="Estado"
                   value={statusLabel(detailsBusiness.status)}
                 />

@@ -19,9 +19,22 @@ function statusTone(status) {
   return "amber";
 }
 
+function getRequestCategoryLabels(request, categoryMap) {
+  const keys =
+    Array.isArray(request.categoryKeys) && request.categoryKeys.length
+      ? request.categoryKeys
+      : request.categoryKey
+        ? [request.categoryKey]
+        : [];
+  return keys.map((key) =>
+    key === "otro"
+      ? request.categoryOther || "Otro"
+      : categoryMap.get(key)?.label || key,
+  );
+}
+
 function getRequestCategory(request, categoryMap) {
-  if (request.categoryKey === "otro") return request.categoryOther || "Otro";
-  return categoryMap.get(request.categoryKey)?.label || request.categoryKey;
+  return getRequestCategoryLabels(request, categoryMap).join(" · ");
 }
 
 function formatDate(value) {
@@ -350,7 +363,8 @@ export default function RequestsClient() {
                 <p className="mt-1 text-sm font-semibold text-ink">
                   {getRequestCategory(requestDetail, categoryMap)}
                 </p>
-                {requestDetail.categoryKey === "otro" && requestDetail.categoryOther ? (
+                {(requestDetail.categoryKeys || []).includes("otro") ||
+                requestDetail.categoryKey === "otro" ? (
                   <p className="mt-1 text-xs text-muted">Categoría declarada: {requestDetail.categoryOther}</p>
                 ) : null}
                 <p className="mt-1 text-xs text-muted">
