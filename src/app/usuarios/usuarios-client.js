@@ -285,6 +285,11 @@ export default function UsersClient() {
   const { mutate } = useSWRConfig();
   const { data, error } = useSWR("/admin/users", apiFetch);
   const users = useMemo(() => data?.users || [], [data]);
+  const { data: resetRequestsData, mutate: mutateResetRequests } = useSWR(
+    "/admin/password-reset-requests?status=pending",
+    apiFetch,
+  );
+  const resetRequests = resetRequestsData?.requests || [];
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState("");
@@ -399,6 +404,8 @@ export default function UsersClient() {
         },
       );
       setResetCredentials(payload.credentials);
+      await mutate("/admin/users");
+      await mutateResetRequests();
     } catch (submitError) {
       setResetError(
         submitError.message || "No se pudo actualizar la contraseña.",
@@ -466,6 +473,61 @@ export default function UsersClient() {
       </p>
 
       <ErrorNotice error={error} className="mt-5" />
+
+      {resetRequests.length ? (
+        <section className="mt-5 rounded-[24px] border border-mustard/40 bg-amber-tint p-4 shadow-sm">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-mustard shadow-sm">
+              <KeyRound className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-xl tracking-[-0.03em] text-ink">
+                  Solicitudes de contraseña
+                </h2>
+                <Pill tone="amber">{resetRequests.length}</Pill>
+              </div>
+              <p className="mt-1 text-xs leading-5 text-[#6a4700]">
+                Negocios que pidieron cambiar su contraseña. Usa el reseteo para
+                generar una nueva y compártela con el negocio.
+              </p>
+            </div>
+          </div>
+
+          <ul className="mt-3 space-y-2">
+            {resetRequests.map((request) => {
+              const user = request.user;
+              if (!user) return null;
+              return (
+                <li
+                  key={request.id}
+                  className="flex flex-col gap-2 rounded-2xl bg-white/75 p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {user.businessName || user.name}
+                    </p>
+                    <p className="truncate text-xs text-muted">
+                      {user.name} · {user.email}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      Solicitada el {formatDate(request.createdAt)}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => openReset(user)}
+                    className="shrink-0"
+                  >
+                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                    Cambiar contraseña
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <div
         role="tablist"

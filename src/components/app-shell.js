@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import useSWR from "swr";
 import {
   Gift,
   Inbox,
@@ -15,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
+import { apiFetch } from "@/lib/api";
 
 const navigation = [
   { href: "/", label: "Resumen", icon: LayoutDashboard },
@@ -34,6 +36,14 @@ function isActive(pathname, href) {
 export function AppShell({ children }) {
   const pathname = usePathname();
   const { user, ready, logout } = useAuth();
+  const { data: resetRequestsData } = useSWR(
+    user?.role === "admin"
+      ? "/admin/password-reset-requests?status=pending"
+      : null,
+    apiFetch,
+    { revalidateOnFocus: true },
+  );
+  const pendingPasswordRequests = resetRequestsData?.requests?.length || 0;
 
   if (pathname === "/login") {
     return <main className="min-h-dvh">{children}</main>;
@@ -115,7 +125,16 @@ export function AppShell({ children }) {
                       : "text-muted hover:bg-beige hover:text-ink"
                   }`}
                 >
-                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  <span className="relative inline-flex shrink-0">
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    {href === "/usuarios" && pendingPasswordRequests ? (
+                      <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-mustard px-1 text-[9px] font-bold leading-none text-ink ring-2 ring-white">
+                        {pendingPasswordRequests > 9
+                          ? "9+"
+                          : pendingPasswordRequests}
+                      </span>
+                    ) : null}
+                  </span>
                   <span className="hidden min-[1800px]:inline">{label}</span>
                 </Link>
               );
@@ -183,7 +202,16 @@ export function AppShell({ children }) {
                     : "text-muted hover:bg-soft hover:text-ink"
                 }`}
               >
-                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="relative inline-flex shrink-0">
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  {href === "/usuarios" && pendingPasswordRequests ? (
+                    <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-mustard px-1 text-[9px] font-bold leading-none text-ink ring-2 ring-white">
+                      {pendingPasswordRequests > 9
+                        ? "9+"
+                        : pendingPasswordRequests}
+                    </span>
+                  ) : null}
+                </span>
                 <span className="w-full truncate text-center">{label}</span>
               </Link>
             );
