@@ -2,9 +2,24 @@
 
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import { Check, Cloud, Globe, Ruler, Settings2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Cloud,
+  Globe,
+  RotateCcw,
+  Ruler,
+  Settings2,
+} from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { Button, ErrorNotice, SectionTitle } from "@/components/ui";
+import {
+  Button,
+  ErrorNotice,
+  Field,
+  Modal,
+  Pill,
+  SectionTitle,
+} from "@/components/ui";
 
 const DEFAULT_RADIUS = 15;
 const MIN_RADIUS = 1;
@@ -28,8 +43,14 @@ export default function ConfiguracionClient() {
     error: storageError,
     isLoading: storageLoading,
   } = useSWR("/admin/storage/status", apiFetch);
+  const {
+    data: resetData,
+    mutate: mutateResetPreview,
+    isLoading: resetPreviewLoading,
+  } = useSWR("/admin/maintenance/reset-preview", apiFetch);
   const settings = data?.settings;
   const storage = storageData?.storage;
+  const resetCounts = resetData?.counts || null;
   const [checkingStorage, setCheckingStorage] = useState(false);
   const [storageCheck, setStorageCheck] = useState(null);
   const [storageCheckError, setStorageCheckError] = useState("");
@@ -41,6 +62,11 @@ export default function ConfiguracionClient() {
   const [savingVisibility, setSavingVisibility] = useState(false);
   const [visibilitySaved, setVisibilitySaved] = useState(false);
   const [visibilityError, setVisibilityError] = useState("");
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetConfirm, setResetConfirm] = useState("");
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState("");
+  const [resetSummary, setResetSummary] = useState(null);
 
   const radius =
     radiusDraft ??
@@ -122,6 +148,46 @@ export default function ConfiguracionClient() {
       );
     } finally {
       setSavingVisibility(false);
+    }
+  };
+
+  const openReset = () => {
+    setResetOpen(true);
+    setResetConfirm("");
+    setResetError("");
+    setResetSummary(null);
+  };
+
+  const closeReset = () => {
+    if (resetting) return;
+    setResetOpen(false);
+  };
+
+  const performReset = async (event) => {
+    event.preventDefault();
+    setResetError("");
+    if (resetConfirm.trim().toUpperCase() !== "REINICIAR") {
+      setResetError("Escribe REINICIAR para confirmar.");
+      return;
+    }
+
+    setResetting(true);
+    try {
+      const payload = await apiFetch("/admin/maintenance/reset", {
+        method: "POST",
+        body: JSON.stringify({ confirm: resetConfirm.trim() }),
+      });
+      setResetSummary(payload.result);
+      await mutateResetPreview();
+      await mutate("/admin/stats");
+      await mutate("/admin/users");
+      await mutate("/admin/businesses");
+    } catch (resetFailure) {
+      setResetError(
+        resetFailure.message || "No se pudo completar el reset.",
+      );
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -388,6 +454,140 @@ export default function ConfiguracionClient() {
           ) : null}
         </div>
       </div>
+
+      <SectionTitle
+        title="Mantenimiento y datos"
+        description="Acciones destructivas para reiniciar la actividad de la plataforma."
+      />
+
+      <div className="rounded-[24px] border border-accent/30 bg-accent-tint/50 p-4 shadow-sm sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-accent shadow-sm">
+            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-ink">
+              Reset de actividad y clientes
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-muted">
+              Elimina cuentas de clientes, puntos, puntuaciones, visitas,
+              logros, compras de cupones, rankings publicados y métricas de
+              vistas/compartidos. No elimina negocios, productos, menús, cupones
+              ni cuentas de administración o negocios.
+            </p>
+          </div>
+        </div>
+
+        {resetPreviewLoading ? (
+          <p className="mt-4 text-xs font-semibold text-muted">
+            Calculando datos a eliminar…
+          </p>
+        ) : resetCounts ? (
+          <div className="mt-4 grid grid-cols-2 gap-2 text-[11px] text-muted sm:grid-cols-3">
+            <span>Clientes: <strong className="text-ink">{resetCounts.clients}</strong></span>
+            <span>Puntuaciones: <strong className="text-ink">{resetCounts.ratings}</strong></span>
+            <span>Visitas: <strong className="text-ink">{resetCounts.visits}</strong></span>
+            <span>Puntos: <strong className="text-ink">{resetCounts.pointTransactions}</strong></span>
+            <span>Logros: <strong className="text-ink">{resetCounts.userAchievements}</strong></span>
+            <span>Cupones: <strong className="text-ink">{resetCounts.couponPurchases}</strong></span>
+            <span>Rankings: <strong className="text-ink">{resetCounts.rankingSnapshots}</strong></span>
+            <span>Eventos: <strong className="text-ink">{resetCounts.events}</strong></span>
+            <span>Negocios: <strong className="text-ink">{resetCounts.businesses}</strong></span>
+          </div>
+        ) : null}
+
+        <Button
+          type="button"
+          variant="danger"
+          className="mt-4"
+          onClick={openReset}
+        >
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+          Resetear actividad y clientes
+        </Button>
+      </div>
+
+      {resetOpen ? (
+        <Modal
+          title="Resetear actividad y clientes"
+          description="Esta acción no se puede deshacer. Revisa bien antes de confirmar."
+          onClose={closeReset}
+        >
+          {resetSummary ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-green-tint p-4">
+                <p className="text-sm font-semibold text-ink">
+                  Reset completado
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-1 text-xs leading-5 text-muted">
+                  <p>Clientes: <strong className="text-ink">{resetSummary.deleted.clients}</strong></p>
+                  <p>Puntuaciones: <strong className="text-ink">{resetSummary.deleted.ratings}</strong></p>
+                  <p>Visitas: <strong className="text-ink">{resetSummary.deleted.visits}</strong></p>
+                  <p>Puntos: <strong className="text-ink">{resetSummary.deleted.pointTransactions}</strong></p>
+                  <p>Logros: <strong className="text-ink">{resetSummary.deleted.userAchievements}</strong></p>
+                  <p>Cupones: <strong className="text-ink">{resetSummary.deleted.couponPurchases}</strong></p>
+                  <p>Rankings: <strong className="text-ink">{resetSummary.deleted.rankingSnapshots}</strong></p>
+                  <p>Eventos: <strong className="text-ink">{resetSummary.deleted.events}</strong></p>
+                </div>
+              </div>
+              <Button type="button" className="w-full" onClick={closeReset}>
+                Entendido
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={performReset} className="space-y-4">
+              <div className="rounded-2xl bg-soft p-4 text-xs leading-5 text-muted">
+                <p className="font-semibold text-ink">Se eliminarán:</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  <li>Todas las cuentas de clientes.</li>
+                  <li>Puntuaciones, visitas, códigos de entrega y sugerencias.</li>
+                  <li>Movimientos de puntos y logros conseguidos.</li>
+                  <li>Compras de cupones, restaurando su stock.</li>
+                  <li>Rankings publicados, reconocimientos y métricas.</li>
+                </ul>
+                <p className="mt-2 font-semibold text-ink">
+                  No se eliminan negocios, productos, menús ni cupones.
+                </p>
+              </div>
+
+              <Field
+                label='Escribe "REINICIAR" para confirmar'
+                value={resetConfirm}
+                onChange={setResetConfirm}
+                placeholder="REINICIAR"
+              />
+
+              {resetError ? (
+                <p className="text-sm font-semibold text-accent">
+                  {resetError}
+                </p>
+              ) : null}
+
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={closeReset}
+                  disabled={resetting}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  variant="danger"
+                  className="flex-1"
+                  disabled={
+                    resetting ||
+                    resetConfirm.trim().toUpperCase() !== "REINICIAR"
+                  }
+                >
+                  {resetting ? "Reiniciando…" : "Confirmar reset"}
+                </Button>
+              </div>
+            </form>
+          )}
+        </Modal>
+      ) : null}
     </div>
   );
 }

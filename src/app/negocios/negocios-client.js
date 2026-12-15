@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import {
+  AlertTriangle,
   BadgeCheck,
   CalendarDays,
   ClipboardList,
@@ -22,6 +23,7 @@ import {
   Star,
   Store,
   Ticket,
+  Trash2,
   UserRound,
   UtensilsCrossed,
 } from "lucide-react";
@@ -114,6 +116,14 @@ export default function BusinessesClient() {
   const [metricsRange, setMetricsRange] = useState(30);
   const [updatingId, setUpdatingId] = useState("");
   const [updateError, setUpdateError] = useState("");
+  const [deleteBusiness, setDeleteBusiness] = useState(null);
+  const [deletePreview, setDeletePreview] = useState(null);
+  const [deletePreviewLoading, setDeletePreviewLoading] = useState(false);
+  const [deletePreviewError, setDeletePreviewError] = useState("");
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteSummary, setDeleteSummary] = useState(null);
   const {
     data: metricsData,
     error: metricsError,
@@ -189,6 +199,75 @@ export default function BusinessesClient() {
           }
         : current,
     );
+  };
+
+  const openDeleteBusiness = async (business) => {
+    setDetailsBusiness(null);
+    setMetricsBusiness(null);
+    setDeleteBusiness(business);
+    setDeletePreview(null);
+    setDeletePreviewError("");
+    setDeleteConfirm("");
+    setDeleteError("");
+    setDeleteSummary(null);
+    setDeletePreviewLoading(true);
+    try {
+      const payload = await apiFetch(
+        `/admin/businesses/${business._id}/deletion-preview`,
+      );
+      setDeletePreview(payload);
+    } catch (previewError) {
+      setDeletePreviewError(
+        previewError.message || "No se pudo calcular el borrado.",
+      );
+    } finally {
+      setDeletePreviewLoading(false);
+    }
+  };
+
+  const closeDeleteBusiness = () => {
+    if (deleting) return;
+    setDeleteBusiness(null);
+    setDeletePreview(null);
+    setDeleteConfirm("");
+    setDeleteError("");
+    setDeleteSummary(null);
+  };
+
+  const confirmDeleteBusiness = async (event) => {
+    event.preventDefault();
+    if (!deleteBusiness) return;
+    setDeleteError("");
+    if (
+      deleteConfirm.trim().toLowerCase() !==
+      deleteBusiness.name.trim().toLowerCase()
+    ) {
+      setDeleteError("Escribe el nombre exacto del negocio.");
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      const payload = await apiFetch(
+        `/admin/businesses/${deleteBusiness._id}`,
+        {
+          method: "DELETE",
+          body: JSON.stringify({ confirm: deleteConfirm.trim() }),
+        },
+      );
+      setDeleteSummary(payload);
+      await mutate("/admin/businesses");
+      await mutate("/admin/stats");
+      await mutate("/admin/users");
+      await mutate("/admin/requests?status=pending");
+      await mutate("/admin/requests?status=approved");
+    } catch (deleteFailure) {
+      setDeleteError(
+        deleteFailure.message || "No se pudo borrar el negocio.",
+      );
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -764,7 +843,146 @@ export default function BusinessesClient() {
                 </a>
               ) : null}
             </div>
+
+            <div className="rounded-2xl border border-accent/30 bg-accent-tint/40 p-4">
+              <div className="flex items-start gap-3">
+                <AlertTriangle
+                  className="mt-0.5 h-5 w-5 shrink-0 text-accent"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-ink">
+                    Zona de peligro
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted">
+                    Elimina el negocio, sus productos, imágenes, votos, cupones
+                    y la cuenta de su propietario. Esta acción no se puede
+                    deshacer.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    className="mt-3"
+                    onClick={() => openDeleteBusiness(detailsBusiness)}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    Borrar negocio
+                  </Button>
+                </div>
+              </div>
+            </div>
           </div>
+        </Modal>
+      ) : null}
+
+      {deleteBusiness ? (
+        <Modal
+          title={`Borrar ${deleteBusiness.name}`}
+          description="Borrado completo e irreversible del negocio."
+          onClose={closeDeleteBusiness}
+          size="wide"
+        >
+          {deleteSummary ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-green-tint p-4">
+                <p className="text-sm font-semibold text-ink">
+                  {deleteSummary.message}
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-1 text-xs leading-5 text-muted">
+                  <p>Productos: <strong className="text-ink">{deleteSummary.summary.products}</strong></p>
+                  <p>Puntuaciones: <strong className="text-ink">{deleteSummary.summary.ratings}</strong></p>
+                  <p>Visitas: <strong className="text-ink">{deleteSummary.summary.visits}</strong></p>
+                  <p>Cupones: <strong className="text-ink">{deleteSummary.summary.coupons}</strong></p>
+                  <p>Compras de cupones: <strong className="text-ink">{deleteSummary.summary.couponPurchases}</strong></p>
+                  <p>Eventos: <strong className="text-ink">{deleteSummary.summary.events}</strong></p>
+                  <p>Promociones: <strong className="text-ink">{deleteSummary.summary.promotions}</strong></p>
+                  <p>Solicitudes: <strong className="text-ink">{deleteSummary.summary.requests}</strong></p>
+                  <p>Cuenta del dueño: <strong className="text-ink">{deleteSummary.summary.ownerAccounts}</strong></p>
+                  <p>Snapshots actualizados: <strong className="text-ink">{deleteSummary.summary.rankingSnapshotsUpdated}</strong></p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                className="w-full"
+                onClick={closeDeleteBusiness}
+              >
+                Entendido
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={confirmDeleteBusiness} className="space-y-4">
+              {deletePreviewLoading ? (
+                <p className="rounded-2xl bg-soft p-4 text-sm text-muted">
+                  Calculando datos a eliminar…
+                </p>
+              ) : null}
+              {deletePreviewError ? (
+                <p className="rounded-2xl bg-accent-tint p-4 text-sm font-semibold text-accent">
+                  {deletePreviewError}
+                </p>
+              ) : null}
+              {deletePreview ? (
+                <div className="rounded-2xl bg-soft p-4 text-xs leading-5 text-muted">
+                  <p className="font-semibold text-ink">
+                    Se eliminarán definitivamente:
+                  </p>
+                  <div className="mt-1 grid grid-cols-2 gap-1">
+                    <span>Productos: <strong className="text-ink">{deletePreview.counts.products}</strong></span>
+                    <span>Puntuaciones: <strong className="text-ink">{deletePreview.counts.ratings}</strong></span>
+                    <span>Visitas: <strong className="text-ink">{deletePreview.counts.visits}</strong></span>
+                    <span>Cupones: <strong className="text-ink">{deletePreview.counts.coupons}</strong></span>
+                    <span>Compras: <strong className="text-ink">{deletePreview.counts.couponPurchases}</strong></span>
+                    <span>Eventos: <strong className="text-ink">{deletePreview.counts.events}</strong></span>
+                    <span>Promociones: <strong className="text-ink">{deletePreview.counts.promotions}</strong></span>
+                    <span>Imágenes: <strong className="text-ink">{deletePreview.counts.images}</strong></span>
+                    <span>Cuenta del dueño: <strong className="text-ink">{deletePreview.counts.ownerAccounts}</strong></span>
+                  </div>
+                </div>
+              ) : null}
+
+              <label className="block text-sm font-semibold text-ink">
+                Escribe el nombre exacto del negocio para confirmar
+                <input
+                  value={deleteConfirm}
+                  onChange={(event) => {
+                    setDeleteConfirm(event.target.value);
+                    setDeleteError("");
+                  }}
+                  placeholder={deleteBusiness.name}
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-soft px-4 py-3 text-sm font-normal text-ink outline-none transition placeholder:text-muted focus:border-accent/60 focus:bg-white"
+                />
+              </label>
+
+              {deleteError ? (
+                <p className="rounded-2xl bg-accent-tint p-3 text-sm font-semibold text-accent">
+                  {deleteError}
+                </p>
+              ) : null}
+
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={closeDeleteBusiness}
+                  disabled={deleting}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  variant="danger"
+                  className="flex-1"
+                  disabled={
+                    deleting ||
+                    deleteConfirm.trim().toLowerCase() !==
+                      deleteBusiness.name.trim().toLowerCase()
+                  }
+                >
+                  {deleting ? "Borrando…" : "Borrar definitivamente"}
+                </Button>
+              </div>
+            </form>
+          )}
         </Modal>
       ) : null}
 
