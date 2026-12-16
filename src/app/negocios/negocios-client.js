@@ -11,6 +11,7 @@ import {
   Eye,
   Gift,
   Heart,
+  KeyRound,
   Loader2,
   Mail,
   MapPin,
@@ -82,6 +83,31 @@ function formatDateTime(value) {
   }).format(date);
 }
 
+function defaultBusinessEmailSubject(business) {
+  return `Datos pendientes para verificar ${business.name} en comidasTop`;
+}
+
+function defaultBusinessEmailMessage(business) {
+  const ownerName = business.owner?.name || "equipo";
+  return [
+    `Hola ${ownerName}:`,
+    "",
+    `Te escribimos de comidasTop para completar la verificación de la ficha de ${business.name}. Revisamos tu registro y necesitamos que confirmes o corrijas algunos datos del negocio:`,
+    "",
+    "• Nombre del negocio y categorías que maneja.",
+    "• Dirección exacta, municipio, parroquia y punto de referencia en el mapa.",
+    "• Teléfono y número de contacto.",
+    "• Horario de atención.",
+    "• Descripción del negocio y platos principales.",
+    "• Si tiene local físico, ofrece delivery o ambas opciones.",
+    "",
+    "Puedes responder a este correo con la información corregida o indicarnos qué datos deseas actualizar. Cuando la confirmemos, actualizaremos tu ficha y verificaremos el negocio.",
+    "",
+    "Gracias,",
+    "Equipo comidasTop",
+  ].join("\n");
+}
+
 function DetailRow({ label, value, className = "" }) {
   return (
     <div className={className}>
@@ -124,6 +150,16 @@ export default function BusinessesClient() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [deleteSummary, setDeleteSummary] = useState(null);
+  const [sendingPasswordId, setSendingPasswordId] = useState("");
+  const [passwordMailTargetId, setPasswordMailTargetId] = useState("");
+  const [passwordMailMessage, setPasswordMailMessage] = useState("");
+  const [passwordMailError, setPasswordMailError] = useState("");
+  const [emailBusiness, setEmailBusiness] = useState(null);
+  const [emailSubject, setEmailSubject] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailError, setEmailError] = useState("");
+  const [emailSuccess, setEmailSuccess] = useState("");
   const {
     data: metricsData,
     error: metricsError,
@@ -185,17 +221,20 @@ export default function BusinessesClient() {
     }
   };
 
-  const updateEstablishmentType = async (business, type) => {
-    const hasPhysicalLocation = type === "physical";
-    await updateBusiness(business, { hasPhysicalLocation });
+  const updateEstablishmentOptions = async (business, changes) => {
+    const hasPhysicalLocation =
+      changes.hasPhysicalLocation ?? business.hasPhysicalLocation !== false;
+    const hasDelivery = hasPhysicalLocation
+      ? (changes.hasDelivery ?? Boolean(business.hasDelivery))
+      : true;
+    await runBusinessUpdate(business, { hasPhysicalLocation, hasDelivery });
     setDetailsBusiness((current) =>
       current && current._id === business._id
         ? {
             ...current,
             hasPhysicalLocation,
-            validationMode: hasPhysicalLocation
-              ? "gps"
-              : "delivery_code",
+            hasDelivery,
+            validationMode: hasPhysicalLocation ? "gps" : "delivery_code",
           }
         : current,
     );
@@ -232,6 +271,77 @@ export default function BusinessesClient() {
     setDeleteConfirm("");
     setDeleteError("");
     setDeleteSummary(null);
+  };
+
+  const sendOwnerPassword = async (business) => {
+    const ownerId = business.owner?.id;
+    if (!ownerId || sendingPasswordId) return;
+    setSendingPasswordId(ownerId);
+    setPasswordMailTargetId(ownerId);
+    setPasswordMailMessage("");
+    setPasswordMailError("");
+    try {
+      const payload = await apiFetch(`/admin/users/${ownerId}/send-password`, {
+        method: "POST",
+      });
+      setPasswordMailMessage(
+        payload.message || "Contraseña enviada por correo.",
+      );
+    } catch (sendError) {
+      setPasswordMailError(
+        sendError.message || "No se pudo enviar la contraseña por correo.",
+      );
+    } finally {
+      setSendingPasswordId("");
+    }
+  };
+
+  const openBusinessEmail = (business) => {
+    setDetailsBusiness(null);
+    setMetricsBusiness(null);
+    setEmailBusiness(business);
+    setEmailSubject(defaultBusinessEmailSubject(business));
+    setEmailMessage(defaultBusinessEmailMessage(business));
+    setEmailError("");
+    setEmailSuccess("");
+  };
+
+  const closeBusinessEmail = () => {
+    if (emailSending) return;
+    setEmailBusiness(null);
+    setEmailError("");
+    setEmailSuccess("");
+  };
+
+  const sendBusinessEmail = async (event) => {
+    event.preventDefault();
+    if (!emailBusiness) return;
+    setEmailError("");
+    setEmailSuccess("");
+    if (!emailMessage.trim()) {
+      setEmailError("Escribe el mensaje que deseas enviar al negocio.");
+      return;
+    }
+    setEmailSending(true);
+    try {
+      const payload = await apiFetch(
+        `/admin/businesses/${emailBusiness._id}/send-email`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            subject: emailSubject.trim(),
+            message: emailMessage.trim(),
+          }),
+        },
+      );
+      setEmailSuccess(payload.message || "Correo enviado al negocio.");
+    } catch (sendError) {
+      setEmailError(
+        sendError.message || "No se pudo enviar el correo al negocio.",
+      );
+    } finally {
+      setEmailSending(false);
+    }
   };
 
   const confirmDeleteBusiness = async (event) => {
@@ -492,11 +602,40 @@ export default function BusinessesClient() {
                 onClick={() => {
                   setMetricsBusiness(null);
                   setDetailsBusiness(business);
+                  setPasswordMailMessage("");
+                  setPasswordMailError("");
                 }}
               >
                 <ClipboardList className="h-4 w-4" aria-hidden="true" />
                 Ver detalles
               </Button>
+              {business.owner?.id ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sendingPasswordId === business.owner.id}
+                  onClick={() => sendOwnerPassword(business)}
+                >
+                  <KeyRound className="h-4 w-4" aria-hidden="true" />
+                  {sendingPasswordId === business.owner.id
+                    ? "Enviando…"
+                    : "Enviar contraseña"}
+                </Button>
+              ) : null}
+              {business.owner?.id &&
+              passwordMailTargetId === business.owner.id &&
+              passwordMailMessage ? (
+                <p className="w-full rounded-2xl bg-green-tint p-3 text-xs font-semibold leading-5 text-open">
+                  {passwordMailMessage}
+                </p>
+              ) : null}
+              {business.owner?.id &&
+              passwordMailTargetId === business.owner.id &&
+              passwordMailError ? (
+                <p className="w-full rounded-2xl bg-accent-tint p-3 text-xs font-semibold leading-5 text-accent">
+                  {passwordMailError}
+                </p>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"
@@ -623,6 +762,14 @@ export default function BusinessesClient() {
                     value={detailsBusiness.owner.email}
                   />
                   <DetailRow
+                    label="Cédula"
+                    value={
+                      detailsBusiness.owner.cedula ||
+                      detailsBusiness.ownerCedula ||
+                      "No registrada"
+                    }
+                  />
+                  <DetailRow
                     label="Estado de la cuenta"
                     value={accountStatusLabel(detailsBusiness.owner.status)}
                   />
@@ -718,28 +865,59 @@ export default function BusinessesClient() {
               </div>
               <div className="mt-3 rounded-2xl border border-line bg-soft p-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
-                  Tipo de establecimiento
+                  Opciones de validación
                 </p>
-                <select
-                  value={
-                    detailsBusiness.hasPhysicalLocation === false
-                      ? "delivery"
-                      : "physical"
-                  }
-                  onChange={(event) =>
-                    updateEstablishmentType(
-                      detailsBusiness,
-                      event.target.value,
-                    ).catch(() => {})
-                  }
-                  className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink outline-none focus:border-accent/60"
-                >
-                  <option value="physical">Local físico (GPS)</option>
-                  <option value="delivery">Solo delivery (código)</option>
-                </select>
-                <p className="mt-1 text-[11px] leading-5 text-muted">
-                  Los negocios solo delivery no muestran “Cómo llegar” y validan
-                  los votos con código de entrega.
+                <div className="mt-2 space-y-2 text-xs text-ink">
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={detailsBusiness.hasPhysicalLocation !== false}
+                      onChange={(event) =>
+                        updateEstablishmentOptions(detailsBusiness, {
+                          hasPhysicalLocation: event.target.checked,
+                        })
+                      }
+                      className="mt-0.5 h-4 w-4 accent-[#c9410f]"
+                    />
+                    <span>
+                      <span className="block font-semibold">
+                        Local físico (QR con GPS)
+                      </span>
+                      <span className="block text-[11px] leading-5 text-muted">
+                        Los clientes validan escaneando el QR y compartiendo su
+                        ubicación.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      checked={
+                        detailsBusiness.hasPhysicalLocation === false ||
+                        Boolean(detailsBusiness.hasDelivery)
+                      }
+                      disabled={detailsBusiness.hasPhysicalLocation === false}
+                      onChange={(event) =>
+                        updateEstablishmentOptions(detailsBusiness, {
+                          hasDelivery: event.target.checked,
+                        })
+                      }
+                      className="mt-0.5 h-4 w-4 accent-[#c9410f]"
+                    />
+                    <span>
+                      <span className="block font-semibold">
+                        Delivery (códigos de entrega)
+                      </span>
+                      <span className="block text-[11px] leading-5 text-muted">
+                        El negocio puede generar un código por pedido para
+                        validar la visita sin GPS.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+                <p className="mt-2 text-[11px] leading-5 text-muted">
+                  Puedes habilitar ambas opciones si el negocio tiene local
+                  físico y también ofrece delivery.
                 </p>
               </div>
               {detailsBusiness.description ? (
@@ -842,7 +1020,42 @@ export default function BusinessesClient() {
                   Llamar
                 </a>
               ) : null}
+              {detailsBusiness.owner?.id ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sendingPasswordId === detailsBusiness.owner.id}
+                  onClick={() => sendOwnerPassword(detailsBusiness)}
+                >
+                  <KeyRound className="h-4 w-4" aria-hidden="true" />
+                  {sendingPasswordId === detailsBusiness.owner.id
+                    ? "Enviando…"
+                    : "Enviar contraseña por correo"}
+                </Button>
+              ) : null}
+              {detailsBusiness.owner?.email ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => openBusinessEmail(detailsBusiness)}
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  Enviar correo al negocio
+                </Button>
+              ) : null}
             </div>
+            {passwordMailTargetId === detailsBusiness.owner?.id &&
+            passwordMailMessage ? (
+              <p className="mt-3 rounded-2xl bg-green-tint p-3 text-xs font-semibold leading-5 text-open">
+                {passwordMailMessage}
+              </p>
+            ) : null}
+            {passwordMailTargetId === detailsBusiness.owner?.id &&
+            passwordMailError ? (
+              <p className="mt-3 rounded-2xl bg-accent-tint p-3 text-xs font-semibold leading-5 text-accent">
+                {passwordMailError}
+              </p>
+            ) : null}
 
             <div className="rounded-2xl border border-accent/30 bg-accent-tint/40 p-4">
               <div className="flex items-start gap-3">
@@ -1207,6 +1420,79 @@ export default function BusinessesClient() {
               </>
             ) : null}
           </div>
+        </Modal>
+      ) : null}
+
+      {emailBusiness ? (
+        <Modal
+          title={`Enviar correo a ${emailBusiness.name}`}
+          description={`Destinatario: ${emailBusiness.owner?.email || "Sin correo registrado"}`}
+          onClose={closeBusinessEmail}
+          size="wide"
+        >
+          {emailSuccess ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-green-tint p-4 text-sm font-semibold leading-6 text-open">
+                {emailSuccess}
+              </div>
+              <Button
+                type="button"
+                className="w-full"
+                onClick={closeBusinessEmail}
+              >
+                Entendido
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={sendBusinessEmail} className="space-y-4">
+              <label className="block text-sm font-semibold text-ink">
+                Asunto
+                <input
+                  value={emailSubject}
+                  onChange={(event) => setEmailSubject(event.target.value)}
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-soft px-4 py-3 text-sm font-normal text-ink outline-none transition placeholder:text-muted focus:border-accent/60 focus:bg-white"
+                />
+              </label>
+              <label className="block text-sm font-semibold text-ink">
+                Mensaje
+                <textarea
+                  value={emailMessage}
+                  onChange={(event) => setEmailMessage(event.target.value)}
+                  rows={14}
+                  className="mt-1.5 w-full resize-y rounded-2xl border border-line bg-soft px-4 py-3 text-sm font-normal leading-6 text-ink outline-none transition placeholder:text-muted focus:border-accent/60 focus:bg-white"
+                />
+              </label>
+              <p className="text-[11px] leading-5 text-muted">
+                Esta es una plantilla editable. Puedes ajustar el asunto y el
+                mensaje antes de enviarlo al correo del propietario.
+              </p>
+
+              {emailError ? (
+                <p className="rounded-2xl bg-accent-tint p-3 text-sm font-semibold text-accent">
+                  {emailError}
+                </p>
+              ) : null}
+
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={closeBusinessEmail}
+                  disabled={emailSending}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  type="submit"
+                  className="flex-1"
+                  disabled={emailSending || !emailMessage.trim()}
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  {emailSending ? "Enviando…" : "Enviar correo"}
+                </Button>
+              </div>
+            </form>
+          )}
         </Modal>
       ) : null}
     </div>

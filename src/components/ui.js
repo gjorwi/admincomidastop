@@ -1,5 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Eye, EyeOff } from "lucide-react";
 
 const pillTones = {
   beige: "bg-beige text-ink",
@@ -86,8 +89,12 @@ export function Field({
   type = "text",
   multiline = false,
 }) {
-  const inputClass =
-    "mt-1.5 w-full rounded-2xl border border-line bg-soft px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent/60 focus:bg-white";
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === "password" && !multiline;
+  const resolvedType = isPassword && showPassword ? "text" : type;
+  const baseInputClass =
+    "w-full rounded-2xl border border-line bg-soft px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent/60 focus:bg-white";
+  const inputClass = `mt-1.5 ${baseInputClass}`;
   return (
     <label className="block text-sm font-semibold text-ink">
       {label}
@@ -99,6 +106,29 @@ export function Field({
           rows={3}
           className={`${inputClass} resize-y`}
         />
+      ) : isPassword ? (
+        <span className="relative mt-1.5 block">
+          <input
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder={placeholder}
+            type={resolvedType}
+            className={`${baseInputClass} pr-12`}
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((current) => !current)}
+            aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+            title={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+            className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted transition hover:bg-beige hover:text-ink"
+          >
+            {showPassword ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+        </span>
       ) : (
         <input
           value={value}

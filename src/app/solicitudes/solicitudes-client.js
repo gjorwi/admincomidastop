@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import Image from "next/image";
-import { Check, Clock3, Mail, MapPin, Phone, X } from "lucide-react";
+import { Check, Clock3, Mail, MapPin, Phone, UserRound, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { Button, ErrorNotice, Field, Modal, Pill, SectionTitle } from "@/components/ui";
 
@@ -286,7 +286,7 @@ export default function RequestsClient() {
                   label="Contraseña temporal"
                   value={password}
                   onChange={setPassword}
-                  type="text"
+                  type="password"
                   placeholder="Déjala vacía para generar una automática"
                 />
               ) : null}
@@ -411,6 +411,7 @@ export default function RequestsClient() {
               <h3 className="text-sm font-semibold text-ink">Contacto del responsable</h3>
               <div className="mt-2 grid gap-2 text-xs text-muted sm:grid-cols-2">
                 <p className="flex items-center gap-2"><Mail className="h-3.5 w-3.5 shrink-0" />{requestDetail.ownerName}</p>
+                <p className="flex items-center gap-2"><UserRound className="h-3.5 w-3.5 shrink-0" />Cédula: {requestDetail.cedula || "No registrada"}</p>
                 <a className="flex items-center gap-2 hover:text-accent" href={`mailto:${requestDetail.email}`}><Mail className="h-3.5 w-3.5 shrink-0" />{requestDetail.email}</a>
                 <a className="flex items-center gap-2 hover:text-accent" href={`tel:${requestDetail.phone.replace(/[^0-9+]/g, "")}`}><Phone className="h-3.5 w-3.5 shrink-0" />{requestDetail.phone}</a>
                 <a className="flex items-center gap-2 hover:text-accent" href={`https://wa.me/${requestDetail.whatsapp}`} target="_blank" rel="noreferrer"><Phone className="h-3.5 w-3.5 shrink-0" />WhatsApp {requestDetail.whatsapp}</a>

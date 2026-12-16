@@ -301,6 +301,9 @@ export default function UsersClient() {
   const [resetError, setResetError] = useState("");
   const [resetSaving, setResetSaving] = useState(false);
   const [resetCredentials, setResetCredentials] = useState(null);
+  const [sendingPasswordId, setSendingPasswordId] = useState("");
+  const [passwordMailMessage, setPasswordMailMessage] = useState("");
+  const [passwordMailError, setPasswordMailError] = useState("");
   const [activeTab, setActiveTab] = useState("staff");
   const [adminQuery, setAdminQuery] = useState("");
   const [adminRole, setAdminRole] = useState("todos");
@@ -379,6 +382,8 @@ export default function UsersClient() {
     setResetPassword("");
     setResetError("");
     setResetCredentials(null);
+    setPasswordMailMessage("");
+    setPasswordMailError("");
   };
 
   const closeReset = () => {
@@ -386,6 +391,35 @@ export default function UsersClient() {
     setResetPassword("");
     setResetError("");
     setResetCredentials(null);
+    setPasswordMailMessage("");
+    setPasswordMailError("");
+  };
+
+  const openUserDetails = (user) => {
+    setSelectedUser(user);
+    setPasswordMailMessage("");
+    setPasswordMailError("");
+  };
+
+  const sendUserPassword = async (user) => {
+    if (!user?.id || sendingPasswordId) return;
+    setSendingPasswordId(user.id);
+    setPasswordMailMessage("");
+    setPasswordMailError("");
+    try {
+      const payload = await apiFetch(`/admin/users/${user.id}/send-password`, {
+        method: "POST",
+      });
+      setPasswordMailMessage(
+        payload.message || "Contraseña enviada por correo.",
+      );
+    } catch (sendError) {
+      setPasswordMailError(
+        sendError.message || "No se pudo enviar la contraseña por correo.",
+      );
+    } finally {
+      setSendingPasswordId("");
+    }
   };
 
   const resetUserPassword = async (event) => {
@@ -511,6 +545,9 @@ export default function UsersClient() {
                       {user.name} · {user.email}
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted">
+                      Cédula: {user.cedula || request.cedula || "No registrada"}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted">
                       Solicitada el {formatDate(request.createdAt)}
                     </p>
                   </div>
@@ -620,7 +657,7 @@ export default function UsersClient() {
             total={adminUsers.length}
             emptyMessage="No hay cuentas de administración ni negocios registrados."
             noMatchMessage="No hay cuentas que coincidan con la búsqueda o los filtros."
-            onSelect={setSelectedUser}
+            onSelect={openUserDetails}
             onToggleStatus={toggleStatus}
           />
         </div>
@@ -689,7 +726,7 @@ export default function UsersClient() {
             total={clientUsers.length}
             emptyMessage="Aún no hay usuarios clientes registrados."
             noMatchMessage="No hay clientes que coincidan con la búsqueda o los filtros."
-            onSelect={setSelectedUser}
+            onSelect={openUserDetails}
             onToggleStatus={toggleStatus}
           />
         </div>
@@ -725,6 +762,12 @@ export default function UsersClient() {
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
                 <span className="min-w-0 break-all text-ink">
                   {selectedUser.email}
+                </span>
+              </p>
+              <p className="flex items-start gap-2">
+                <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+                <span className="min-w-0 text-ink">
+                  Cédula: {selectedUser.cedula || "No registrada"}
                 </span>
               </p>
               {selectedUser.role === "business" ? (
@@ -804,6 +847,19 @@ export default function UsersClient() {
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               Resetear contraseña
             </Button>
+            {selectedUser.role === "business" ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={sendingPasswordId === selectedUser.id}
+                onClick={() => sendUserPassword(selectedUser)}
+              >
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                {sendingPasswordId === selectedUser.id
+                  ? "Enviando…"
+                  : "Enviar contraseña por correo"}
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant={selectedUser.status === "active" ? "danger" : "secondary"}
@@ -821,6 +877,16 @@ export default function UsersClient() {
               Cerrar
             </Button>
           </div>
+          {passwordMailMessage ? (
+            <p className="mt-3 rounded-2xl bg-green-tint p-3 text-xs font-semibold leading-5 text-open">
+              {passwordMailMessage}
+            </p>
+          ) : null}
+          {passwordMailError ? (
+            <p className="mt-3 rounded-2xl bg-accent-tint p-3 text-xs font-semibold leading-5 text-accent">
+              {passwordMailError}
+            </p>
+          ) : null}
         </Modal>
       ) : null}
 
@@ -845,9 +911,36 @@ export default function UsersClient() {
                   <p>Contraseña: {resetCredentials.password}</p>
                 </div>
               </div>
-              <Button className="mt-4 w-full" onClick={closeReset}>
-                Entendido
-              </Button>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={sendingPasswordId === resetUser.id}
+                  onClick={() => sendUserPassword(resetUser)}
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  {sendingPasswordId === resetUser.id
+                    ? "Enviando…"
+                    : "Enviar contraseña por correo"}
+                </Button>
+                <Button
+                  type="button"
+                  className="flex-1"
+                  onClick={closeReset}
+                >
+                  Entendido
+                </Button>
+              </div>
+              {passwordMailMessage ? (
+                <p className="mt-3 rounded-2xl bg-green-tint p-3 text-xs font-semibold leading-5 text-open">
+                  {passwordMailMessage}
+                </p>
+              ) : null}
+              {passwordMailError ? (
+                <p className="mt-3 rounded-2xl bg-accent-tint p-3 text-xs font-semibold leading-5 text-accent">
+                  {passwordMailError}
+                </p>
+              ) : null}
             </div>
           ) : (
             <form onSubmit={resetUserPassword} className="space-y-4">
@@ -855,6 +948,7 @@ export default function UsersClient() {
                 label="Nueva contraseña"
                 value={resetPassword}
                 onChange={setResetPassword}
+                type="password"
                 placeholder="Déjala vacía para generar una automática"
               />
               <p className="text-[11px] leading-4 text-muted">
@@ -924,6 +1018,7 @@ export default function UsersClient() {
                 label="Contraseña temporal"
                 value={form.password}
                 onChange={(value) => setForm({ ...form, password: value })}
+                type="password"
                 placeholder="Mínimo 8 caracteres. Déjala vacía para generarla."
               />
               {formError ? (
