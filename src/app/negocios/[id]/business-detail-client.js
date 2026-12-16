@@ -28,6 +28,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { paymentMethodLabel } from "@/lib/payment-methods";
 import { Button, ErrorNotice, Modal, Pill, SectionTitle } from "@/components/ui";
 
 const statusLabels = {
@@ -633,6 +634,14 @@ export default function BusinessDetailClient({ businessId }) {
             <DetailItem
               label="Local físico"
               value={business.hasPhysicalLocation !== false ? "Sí" : "No"}
+            />
+            <DetailItem
+              label="Tipos de pago"
+              value={
+                (business.paymentMethods || [])
+                  .map(paymentMethodLabel)
+                  .join(" · ") || "No indicados"
+              }
             />
             <DetailItem
               label="Horario"

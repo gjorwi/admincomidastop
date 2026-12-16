@@ -5,6 +5,7 @@ import useSWR, { useSWRConfig } from "swr";
 import Image from "next/image";
 import { Check, Clock3, Mail, MapPin, Phone, UserRound, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { paymentMethodLabel } from "@/lib/payment-methods";
 import { Button, ErrorNotice, Field, Modal, Pill, SectionTitle } from "@/components/ui";
 
 const statuses = [
@@ -375,6 +376,12 @@ export default function RequestsClient() {
                 </p>
                 <p className="mt-1 text-xs text-muted">
                   Delivery: {requestDetail.hasDelivery ? "Sí" : "No"}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  Tipos de pago:{" "}
+                  {(requestDetail.paymentMethods || [])
+                    .map(paymentMethodLabel)
+                    .join(" · ") || "No indicados"}
                 </p>
               </div>
               <div className="rounded-2xl bg-soft p-4">
