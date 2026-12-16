@@ -8,6 +8,7 @@ import {
   Gift,
   Inbox,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   MessageSquare,
   Settings2,
@@ -23,6 +24,7 @@ const navigation = [
   { href: "/solicitudes", label: "Solicitudes", icon: Inbox },
   { href: "/negocios", label: "Negocios", icon: Store },
   { href: "/comentarios", label: "Comentarios", icon: MessageSquare },
+  { href: "/soporte", label: "Soporte", icon: LifeBuoy },
   { href: "/usuarios", label: "Usuarios", icon: Users },
   { href: "/recompensas", label: "Recompensas", icon: Gift },
   { href: "/rankings", label: "Rankings", icon: Trophy },
@@ -44,6 +46,17 @@ export function AppShell({ children }) {
     { revalidateOnFocus: true },
   );
   const pendingPasswordRequests = resetRequestsData?.requests?.length || 0;
+  const { data: supportMessagesData } = useSWR(
+    user?.role === "admin" ? "/admin/support-messages?status=pending" : null,
+    apiFetch,
+    { revalidateOnFocus: true },
+  );
+  const pendingSupportMessages = supportMessagesData?.messages?.length || 0;
+  const badgeFor = (href) => {
+    if (href === "/usuarios") return pendingPasswordRequests;
+    if (href === "/soporte") return pendingSupportMessages;
+    return 0;
+  };
 
   if (pathname === "/login") {
     return <main className="min-h-dvh">{children}</main>;
@@ -113,6 +126,7 @@ export function AppShell({ children }) {
           >
             {navigation.map(({ href, label, icon: Icon }) => {
               const active = isActive(pathname, href);
+              const badgeCount = badgeFor(href);
               return (
                 <Link
                   key={href}
@@ -127,11 +141,9 @@ export function AppShell({ children }) {
                 >
                   <span className="relative inline-flex shrink-0">
                     <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                    {href === "/usuarios" && pendingPasswordRequests ? (
+                    {badgeCount ? (
                       <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-mustard px-1 text-[9px] font-bold leading-none text-ink ring-2 ring-white">
-                        {pendingPasswordRequests > 9
-                          ? "9+"
-                          : pendingPasswordRequests}
+                        {badgeCount > 9 ? "9+" : badgeCount}
                       </span>
                     ) : null}
                   </span>
@@ -192,6 +204,7 @@ export function AppShell({ children }) {
         <div className="mx-auto flex max-w-xl items-stretch justify-between gap-0.5">
           {navigation.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
+            const badgeCount = badgeFor(href);
             return (
               <Link
                 key={href}
@@ -204,11 +217,9 @@ export function AppShell({ children }) {
               >
                 <span className="relative inline-flex shrink-0">
                   <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                  {href === "/usuarios" && pendingPasswordRequests ? (
+                  {badgeCount ? (
                     <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-mustard px-1 text-[9px] font-bold leading-none text-ink ring-2 ring-white">
-                      {pendingPasswordRequests > 9
-                        ? "9+"
-                        : pendingPasswordRequests}
+                      {badgeCount > 9 ? "9+" : badgeCount}
                     </span>
                   ) : null}
                 </span>
