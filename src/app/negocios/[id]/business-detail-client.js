@@ -28,6 +28,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
 import { paymentMethodLabel } from "@/lib/payment-methods";
 import { Button, ErrorNotice, Modal, Pill, SectionTitle } from "@/components/ui";
 
@@ -92,6 +93,7 @@ function DetailItem({ label, value, className = "" }) {
 
 export default function BusinessDetailClient({ businessId }) {
   const { mutate } = useSWRConfig();
+  const { readOnly } = useAuth();
   const {
     data: detailData,
     error: detailError,
@@ -445,7 +447,8 @@ export default function BusinessDetailClient({ businessId }) {
         </div>
       </section>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      {!readOnly ? (
+        <div className="mt-4 flex flex-wrap gap-2">
         {business.status === "approved" ? (
           <Button
             type="button"
@@ -561,7 +564,13 @@ export default function BusinessDetailClient({ businessId }) {
           <Trash2 className="h-4 w-4" aria-hidden="true" />
           Borrar negocio
         </Button>
-      </div>
+        </div>
+      ) : (
+        <p className="mt-4 rounded-2xl bg-amber-tint p-3 text-xs font-semibold leading-5 text-[#6a4700]">
+          Tu rol de supervisor es de solo lectura. Puedes consultar toda la
+          información, pero no modificar ni eliminar datos.
+        </p>
+      )}
       <p className="mt-2 text-[11px] leading-5 text-muted">
         Usa “Mostrar en publicidad” para que el negocio aparezca en el apartado
         de promociones destacadas de la web de clientes.
@@ -719,7 +728,7 @@ export default function BusinessDetailClient({ businessId }) {
                 <input
                   type="checkbox"
                   checked={business.hasPhysicalLocation !== false}
-                  disabled={Boolean(actionLoading)}
+                  disabled={readOnly || Boolean(actionLoading)}
                   onChange={(event) =>
                     updateOptions({
                       hasPhysicalLocation: event.target.checked,
@@ -745,6 +754,7 @@ export default function BusinessDetailClient({ businessId }) {
                     Boolean(business.hasDelivery)
                   }
                   disabled={
+                    readOnly ||
                     business.hasPhysicalLocation === false ||
                     Boolean(actionLoading)
                   }

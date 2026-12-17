@@ -5,6 +5,7 @@ import useSWR, { useSWRConfig } from "swr";
 import Image from "next/image";
 import { Check, Clock3, Mail, MapPin, Phone, UserRound, X } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
 import { paymentMethodLabel } from "@/lib/payment-methods";
 import { Button, ErrorNotice, Field, Modal, Pill, SectionTitle } from "@/components/ui";
 
@@ -61,6 +62,7 @@ function getMapUrl(request) {
 
 export default function RequestsClient() {
   const { mutate } = useSWRConfig();
+  const { readOnly } = useAuth();
   const [status, setStatus] = useState("pending");
   const { data: categoriesData, error: categoriesError } = useSWR("/admin/categories", apiFetch);
   const { data, error: requestsError } = useSWR(`/admin/requests?status=${status}`, apiFetch);
@@ -222,7 +224,7 @@ export default function RequestsClient() {
                 >
                   Ver detalle
                 </Button>
-                {request.status === "pending" ? (
+                {!readOnly && request.status === "pending" ? (
                   <>
                   <Button
                     type="button"
@@ -448,7 +450,7 @@ export default function RequestsClient() {
               <p className="mt-1">Aceptó términos y política el {formatDate(requestDetail.termsAcceptedAt)} · versión {requestDetail.termsVersion || "no registrada"}.</p>
             </div>
 
-            {requestDetail.status === "pending" ? (
+            {!readOnly && requestDetail.status === "pending" ? (
               <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
                 <Button type="button" variant="danger" onClick={() => { setDetailRequest(null); openAction(requestDetail, "reject"); }}>
                   <X className="h-4 w-4" /> Rechazar

@@ -37,7 +37,7 @@ function isActive(pathname, href) {
 
 export function AppShell({ children }) {
   const pathname = usePathname();
-  const { user, ready, logout } = useAuth();
+  const { user, ready, logout, readOnly } = useAuth();
   const { data: resetRequestsData } = useSWR(
     user?.role === "admin"
       ? "/admin/password-reset-requests?status=pending"
@@ -167,6 +167,11 @@ export function AppShell({ children }) {
           </nav>
 
           <div className="flex shrink-0 items-center gap-2">
+            {readOnly ? (
+              <span className="hidden rounded-full bg-amber-tint px-2.5 py-1 text-[10px] font-semibold text-[#6a4700] sm:inline">
+                Supervisor · solo lectura
+              </span>
+            ) : null}
             <span className="hidden max-w-[160px] truncate text-xs font-medium text-muted sm:block">
               {user.name}
             </span>

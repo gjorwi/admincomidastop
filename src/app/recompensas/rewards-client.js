@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { Gift, Pencil, Plus, Trophy } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
 import {
   Button,
   ErrorNotice,
@@ -52,6 +53,7 @@ function statusTone(status) {
 
 export default function RewardsAdminClient() {
   const { mutate } = useSWRConfig();
+  const { readOnly } = useAuth();
   const [tab, setTab] = useState("achievements");
   const [error, setError] = useState("");
   const [couponForm, setCouponForm] = useState(null);
@@ -304,7 +306,8 @@ export default function RewardsAdminClient() {
                             <button
                               type="button"
                               onClick={() => openPoints(achievement)}
-                              className="rounded-full p-1 text-muted transition hover:bg-white hover:text-accent"
+                              disabled={readOnly}
+                              className="rounded-full p-1 text-muted transition hover:bg-white hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
                               aria-label={`Editar puntos de ${achievement.title}`}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -316,7 +319,7 @@ export default function RewardsAdminClient() {
                         type="button"
                         variant={achievement.isActive ? "outline" : "secondary"}
                         className="mt-3 w-full"
-                        disabled={togglingId === achievement.id}
+                        disabled={readOnly || togglingId === achievement.id}
                         onClick={() => toggleAchievement(achievement)}
                       >
                         {togglingId === achievement.id
@@ -347,10 +350,12 @@ export default function RewardsAdminClient() {
                 Los cupones pertenecen a un negocio y se canjean solo allí.
               </p>
             </div>
-            <Button type="button" onClick={() => openCoupon()}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Nuevo cupón
-            </Button>
+            {!readOnly ? (
+              <Button type="button" onClick={() => openCoupon()}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Nuevo cupón
+              </Button>
+            ) : null}
           </div>
 
           {couponsLoading ? (
@@ -406,7 +411,8 @@ export default function RewardsAdminClient() {
                     <button
                       type="button"
                       onClick={() => openCoupon(coupon)}
-                      className="rounded-full bg-white p-2 text-muted shadow-sm transition hover:text-accent"
+                      disabled={readOnly}
+                      className="rounded-full bg-white p-2 text-muted shadow-sm transition hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
                       aria-label={`Editar ${coupon.title}`}
                     >
                       <Pencil className="h-4 w-4" />
@@ -446,7 +452,7 @@ export default function RewardsAdminClient() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" className="flex-1" disabled={saving}>
+              <Button type="submit" className="flex-1" disabled={readOnly || saving}>
                 {saving ? "Guardando…" : "Guardar puntos"}
               </Button>
             </div>
@@ -600,7 +606,7 @@ export default function RewardsAdminClient() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" className="flex-1" disabled={saving}>
+              <Button type="submit" className="flex-1" disabled={readOnly || saving}>
                 {saving ? "Guardando…" : "Guardar cupón"}
               </Button>
             </div>

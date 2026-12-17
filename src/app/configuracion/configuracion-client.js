@@ -12,6 +12,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
 import {
   Button,
   ErrorNotice,
@@ -37,6 +38,7 @@ function formatDate(value) {
 
 export default function ConfiguracionClient() {
   const { mutate } = useSWRConfig();
+  const { readOnly } = useAuth();
   const { data, error, isLoading } = useSWR("/admin/settings", apiFetch);
   const {
     data: storageData,
@@ -205,6 +207,13 @@ export default function ConfiguracionClient() {
       </p>
 
       <ErrorNotice error={error} className="mt-5" />
+      {readOnly ? (
+        <p className="mt-4 rounded-2xl bg-amber-tint p-4 text-xs font-semibold leading-5 text-[#6a4700]">
+          Tu rol de supervisor es de solo lectura. Puedes consultar la
+          configuración, pero no guardar cambios ni ejecutar acciones
+          destructivas.
+        </p>
+      ) : null}
 
       <SectionTitle
         title="Validación de votaciones"
@@ -243,7 +252,7 @@ export default function ConfiguracionClient() {
               setRadiusDraft(event.target.value);
             }}
             placeholder={String(DEFAULT_RADIUS)}
-            disabled={isLoading}
+            disabled={isLoading || readOnly}
             className="mt-1.5 w-full rounded-2xl border border-line bg-soft px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted focus:border-accent/60 focus:bg-white disabled:opacity-60"
           />
           <span className="mt-1 block text-[11px] font-normal leading-4 text-muted">
@@ -271,13 +280,13 @@ export default function ConfiguracionClient() {
         ) : null}
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={saving || isLoading}>
+          <Button type="submit" disabled={readOnly || saving || isLoading}>
             {saving ? "Guardando…" : "Guardar cambios"}
           </Button>
           <Button
             type="button"
             variant="secondary"
-            disabled={saving || isLoading}
+            disabled={readOnly || saving || isLoading}
             onClick={() => {
               setSaved(false);
               setRadiusDraft(String(DEFAULT_RADIUS));
@@ -332,7 +341,7 @@ export default function ConfiguracionClient() {
           <input
             type="checkbox"
             checked={comingSoon}
-            disabled={isLoading || savingVisibility}
+            disabled={readOnly || isLoading || savingVisibility}
             onChange={(event) => {
               setVisibilitySaved(false);
               setComingSoonDraft(event.target.checked);
@@ -360,7 +369,7 @@ export default function ConfiguracionClient() {
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button
             type="submit"
-            disabled={savingVisibility || isLoading}
+            disabled={readOnly || savingVisibility || isLoading}
             variant={comingSoon ? "primary" : "secondary"}
           >
             {savingVisibility ? "Guardando…" : "Guardar visibilidad"}
@@ -501,6 +510,7 @@ export default function ConfiguracionClient() {
           variant="danger"
           className="mt-4"
           onClick={openReset}
+          disabled={readOnly}
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
           Resetear actividad y clientes

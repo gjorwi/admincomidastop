@@ -4,6 +4,7 @@ import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { Award, CalendarDays, RefreshCw, Star } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
 import { Button, Pill, SectionTitle } from "@/components/ui";
 
 function periodLabel(period) {
@@ -17,6 +18,7 @@ function periodLabel(period) {
 
 export default function RankingsClient() {
   const { mutate } = useSWRConfig();
+  const { readOnly } = useAuth();
   const { data: snapshotsData, error } = useSWR("/admin/rankings", apiFetch);
   const { data: categoriesData } = useSWR("/admin/categories", apiFetch);
   const [message, setMessage] = useState("");
@@ -82,7 +84,7 @@ export default function RankingsClient() {
             lugares.
           </p>
         </div>
-        <Button type="button" onClick={publish} disabled={loading}>
+        <Button type="button" onClick={publish} disabled={readOnly || loading}>
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           {loading ? "Publicando…" : "Publicar ahora"}
         </Button>

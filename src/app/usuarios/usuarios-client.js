@@ -16,6 +16,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
 import {
   Button,
   ErrorNotice,
@@ -25,7 +26,7 @@ import {
   StatCard,
 } from "@/components/ui";
 
-const emptyForm = { name: "", email: "", password: "" };
+const emptyForm = { name: "", email: "", password: "", adminRole: "admin" };
 
 const STATUS_OPTIONS = [
   { value: "todos", label: "Todos los estados" },
@@ -37,6 +38,7 @@ const STATUS_OPTIONS = [
 const ADMIN_ROLE_OPTIONS = [
   { value: "todos", label: "Todos los tipos" },
   { value: "admin", label: "Administradores" },
+  { value: "supervisor", label: "Supervisores" },
   { value: "business", label: "Negocios" },
 ];
 
@@ -59,22 +61,26 @@ function formatNumber(value) {
   return Number.isFinite(number) ? numberFormatter.format(number) : "0";
 }
 
-function roleLabel(role) {
-  if (role === "admin") return "Administrador";
+function roleLabel(role, adminRole) {
+  if (role === "admin") {
+    return adminRole === "supervisor" ? "Supervisor" : "Administrador";
+  }
   if (role === "business") return "Cuenta de negocio";
   if (role === "client") return "Cliente";
   return "Usuario";
 }
 
-function roleShortLabel(role) {
-  if (role === "admin") return "Admin";
+function roleShortLabel(role, adminRole) {
+  if (role === "admin") {
+    return adminRole === "supervisor" ? "Supervisor" : "Admin";
+  }
   if (role === "business") return "Negocio";
   if (role === "client") return "Cliente";
   return "Usuario";
 }
 
-function roleTone(role) {
-  if (role === "admin") return "accent";
+function roleTone(role, adminRole) {
+  if (role === "admin") return adminRole === "supervisor" ? "amber" : "accent";
   if (role === "client") return "dark";
   return "beige";
 }
@@ -96,7 +102,13 @@ function filterUsers(users, { query, role = "todos", status = "todos" }) {
   const normalizedQuery = query.trim().toLowerCase();
 
   return users.filter((user) => {
-    if (role !== "todos" && user.role !== role) return false;
+    if (role === "supervisor") {
+      if (!(user.role === "admin" && user.adminRole === "supervisor")) {
+        return false;
+      }
+    } else if (role !== "todos" && user.role !== role) {
+      return false;
+    }
     if (status !== "todos" && user.status !== status) return false;
     if (!normalizedQuery) return true;
 
@@ -175,7 +187,7 @@ function UserToolbar({
   );
 }
 
-function UserRow({ user, index, onSelect, onToggleStatus }) {
+function UserRow({ user, index, onSelect, onToggleStatus, readOnly }) {
   const iconTone =
     user.role === "admin"
       ? "bg-accent-tint text-accent"
@@ -231,20 +243,24 @@ function UserRow({ user, index, onSelect, onToggleStatus }) {
       </button>
 
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-        <Pill tone={roleTone(user.role)}>{roleShortLabel(user.role)}</Pill>
+        <Pill tone={roleTone(user.role, user.adminRole)}>
+          {roleShortLabel(user.role, user.adminRole)}
+        </Pill>
         {user.authProvider === "google" ? (
           <Pill tone="beige">Google</Pill>
         ) : null}
         <Pill tone={statusTone(user.status)}>
           {statusLabel(user.status)}
         </Pill>
-        <Button
-          type="button"
-          variant={user.status === "active" ? "danger" : "secondary"}
-          onClick={() => onToggleStatus(user)}
-        >
-          {user.status === "active" ? "Suspender" : "Activar"}
-        </Button>
+        {!readOnly ? (
+          <Button
+            type="button"
+            variant={user.status === "active" ? "danger" : "secondary"}
+            onClick={() => onToggleStatus(user)}
+          >
+            {user.status === "active" ? "Suspender" : "Activar"}
+          </Button>
+        ) : null}
       </div>
     </div>
   );
@@ -257,6 +273,7 @@ function UserList({
   noMatchMessage,
   onSelect,
   onToggleStatus,
+  readOnly = false,
 }) {
   if (!users.length) {
     return (
@@ -275,6 +292,7 @@ function UserList({
           index={index}
           onSelect={onSelect}
           onToggleStatus={onToggleStatus}
+          readOnly={readOnly}
         />
       ))}
     </div>
@@ -283,6 +301,7 @@ function UserList({
 
 export default function UsersClient() {
   const { mutate } = useSWRConfig();
+  const { readOnly } = useAuth();
   const { data, error } = useSWR("/admin/users", apiFetch);
   const users = useMemo(() => data?.users || [], [data]);
   const { data: resetRequestsData, mutate: mutateResetRequests } = useSWR(
@@ -373,6 +392,18 @@ export default function UsersClient() {
     await mutate("/admin/stats");
     setSelectedUser((current) =>
       current?.id === user.id ? { ...current, status: nextStatus } : current,
+    );
+  };
+
+  const updateAdminRole = async (user, adminRole) => {
+    if (readOnly) return;
+    await apiFetch(`/admin/users/${user.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ adminRole }),
+    });
+    await mutate("/admin/users");
+    setSelectedUser((current) =>
+      current?.id === user.id ? { ...current, adminRole } : current,
     );
   };
 
@@ -472,6 +503,7 @@ export default function UsersClient() {
           name: form.name,
           email: form.email,
           password: form.password || undefined,
+          adminRole: form.adminRole,
         }),
       });
       setCredentials(payload.credentials);
@@ -551,14 +583,16 @@ export default function UsersClient() {
                       Solicitada el {formatDate(request.createdAt)}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    onClick={() => openReset(user)}
-                    className="shrink-0"
-                  >
-                    <KeyRound className="h-4 w-4" aria-hidden="true" />
-                    Cambiar contraseña
-                  </Button>
+                  {!readOnly ? (
+                    <Button
+                      type="button"
+                      onClick={() => openReset(user)}
+                      className="shrink-0"
+                    >
+                      <KeyRound className="h-4 w-4" aria-hidden="true" />
+                      Cambiar contraseña
+                    </Button>
+                  ) : null}
                 </li>
               );
             })}
@@ -637,10 +671,12 @@ export default function UsersClient() {
             <p className="text-sm text-muted">
               {filteredAdminUsers.length} de {adminUsers.length} cuentas
             </p>
-            <Button type="button" onClick={openForm}>
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
-              Nuevo administrador
-            </Button>
+            {!readOnly ? (
+              <Button type="button" onClick={openForm}>
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                Nuevo administrador
+              </Button>
+            ) : null}
           </div>
 
           <UserToolbar
@@ -659,6 +695,7 @@ export default function UsersClient() {
             noMatchMessage="No hay cuentas que coincidan con la búsqueda o los filtros."
             onSelect={openUserDetails}
             onToggleStatus={toggleStatus}
+            readOnly={readOnly}
           />
         </div>
       ) : (
@@ -728,6 +765,7 @@ export default function UsersClient() {
             noMatchMessage="No hay clientes que coincidan con la búsqueda o los filtros."
             onSelect={openUserDetails}
             onToggleStatus={toggleStatus}
+            readOnly={readOnly}
           />
         </div>
       )}
@@ -740,8 +778,8 @@ export default function UsersClient() {
         >
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
-              <Pill tone={roleTone(selectedUser.role)}>
-                {roleLabel(selectedUser.role)}
+              <Pill tone={roleTone(selectedUser.role, selectedUser.adminRole)}>
+                {roleLabel(selectedUser.role, selectedUser.adminRole)}
               </Pill>
               <Pill tone={statusTone(selectedUser.status)}>
                 {statusLabel(selectedUser.status)}
@@ -838,37 +876,71 @@ export default function UsersClient() {
             ) : null}
           </div>
 
-          <div className="mt-5 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => openReset(selectedUser)}
-            >
-              <KeyRound className="h-4 w-4" aria-hidden="true" />
-              Resetear contraseña
-            </Button>
-            {selectedUser.role === "business" ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={sendingPasswordId === selectedUser.id}
-                onClick={() => sendUserPassword(selectedUser)}
+          {selectedUser.role === "admin" ? (
+            <div className="mt-4 rounded-2xl border border-line bg-soft p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                Rol de administrador
+              </p>
+              <select
+                value={selectedUser.adminRole || "admin"}
+                disabled={readOnly}
+                onChange={(event) =>
+                  updateAdminRole(selectedUser, event.target.value).catch(
+                    (roleError) =>
+                      setPasswordMailError(
+                        roleError.message || "No se pudo cambiar el rol.",
+                      ),
+                  )
+                }
+                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-ink outline-none focus:border-accent/60 disabled:opacity-70"
               >
-                <Mail className="h-4 w-4" aria-hidden="true" />
-                {sendingPasswordId === selectedUser.id
-                  ? "Enviando…"
-                  : "Enviar contraseña por correo"}
-              </Button>
+                <option value="admin">Administrador (acceso completo)</option>
+                <option value="supervisor">Supervisor (solo lectura)</option>
+              </select>
+              <p className="mt-1 text-[11px] leading-5 text-muted">
+                El supervisor puede ver toda la información, pero no puede
+                modificar ni eliminar datos.
+              </p>
+            </div>
+          ) : null}
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            {!readOnly ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => openReset(selectedUser)}
+                >
+                  <KeyRound className="h-4 w-4" aria-hidden="true" />
+                  Resetear contraseña
+                </Button>
+                {selectedUser.role === "business" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={sendingPasswordId === selectedUser.id}
+                    onClick={() => sendUserPassword(selectedUser)}
+                  >
+                    <Mail className="h-4 w-4" aria-hidden="true" />
+                    {sendingPasswordId === selectedUser.id
+                      ? "Enviando…"
+                      : "Enviar contraseña por correo"}
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant={
+                    selectedUser.status === "active" ? "danger" : "secondary"
+                  }
+                  onClick={() => toggleStatus(selectedUser)}
+                >
+                  {selectedUser.status === "active"
+                    ? "Suspender cuenta"
+                    : "Activar cuenta"}
+                </Button>
+              </>
             ) : null}
-            <Button
-              type="button"
-              variant={selectedUser.status === "active" ? "danger" : "secondary"}
-              onClick={() => toggleStatus(selectedUser)}
-            >
-              {selectedUser.status === "active"
-                ? "Suspender cuenta"
-                : "Activar cuenta"}
-            </Button>
             <Button
               type="button"
               variant="outline"
@@ -977,7 +1049,7 @@ export default function UsersClient() {
       {showForm ? (
         <Modal
           title="Nuevo administrador"
-          description="Crea una cuenta con acceso completo al panel."
+          description="Crea una cuenta de administración o supervisión."
           onClose={closeForm}
         >
           {credentials ? (
@@ -1014,6 +1086,19 @@ export default function UsersClient() {
                 onChange={(value) => setForm({ ...form, email: value })}
                 placeholder="correo@comidastop.app"
               />
+              <label className="block text-sm font-semibold text-ink">
+                Rol
+                <select
+                  value={form.adminRole}
+                  onChange={(event) =>
+                    setForm({ ...form, adminRole: event.target.value })
+                  }
+                  className="mt-1.5 w-full rounded-2xl border border-line bg-soft px-4 py-3 text-sm text-ink outline-none focus:border-accent/60 focus:bg-white"
+                >
+                  <option value="admin">Administrador (acceso completo)</option>
+                  <option value="supervisor">Supervisor (solo lectura)</option>
+                </select>
+              </label>
               <Field
                 label="Contraseña temporal"
                 value={form.password}

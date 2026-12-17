@@ -58,6 +58,9 @@ export function AuthProvider({ children }) {
     () => ({
       token,
       user: data?.user || null,
+      readOnly:
+        data?.user?.role === "admin" &&
+        (data.user.adminRole || "admin") === "supervisor",
       error,
       ready: !token || !isLoading,
       login,
