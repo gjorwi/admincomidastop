@@ -89,8 +89,8 @@ export default function BusinessesClient() {
         Negocios
       </h1>
       <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-        Revisa cada establecimiento, su menú, imágenes, actividad y métricas
-        desde su página de detalle.
+        Revisa cada establecimiento, su menú, actividad y métricas desde su
+        página de detalle.
       </p>
 
       <SectionTitle
@@ -143,13 +143,13 @@ export default function BusinessesClient() {
       </div>
 
       {filteredBusinesses.length ? (
-        <div className="grid gap-3">
+        <div className="grid min-w-0 grid-cols-1 gap-3">
           {filteredBusinesses.map((business) => {
             const logo = business.logoImageUrl || business.logoImage;
             return (
               <article
                 key={business._id}
-                className="flex flex-col gap-4 rounded-[24px] border border-line/70 bg-white/80 p-4 shadow-sm sm:flex-row sm:items-center"
+                className="flex min-w-0 flex-col gap-4 rounded-[24px] border border-line/70 bg-white/80 p-4 shadow-sm sm:flex-row sm:items-center"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <span className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-accent-tint text-2xl">
@@ -166,9 +166,9 @@ export default function BusinessesClient() {
                       business.emoji || "🍽️"
                     )}
                   </span>
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate font-display text-xl tracking-[-0.03em] text-ink">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <h2 className="min-w-0 max-w-full break-words font-display text-xl leading-tight tracking-[-0.03em] text-ink">
                         {business.name}
                       </h2>
                       <Pill tone={statusTone(business.status)}>
@@ -178,33 +178,37 @@ export default function BusinessesClient() {
                         <Pill tone="amber">Publicidad</Pill>
                       ) : null}
                     </div>
-                    <p className="mt-1 flex items-center gap-1 truncate text-xs text-muted">
+                    <p className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted">
                       <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      {business.category} ·{" "}
-                      {[business.municipality, business.parish, business.sector]
-                        .filter(Boolean)
-                        .join(" · ") ||
-                        business.zone ||
-                        "Sin zona"}
+                      <span className="min-w-0 truncate">
+                        {business.category} ·{" "}
+                        {[business.municipality, business.parish, business.sector]
+                          .filter(Boolean)
+                          .join(" · ") ||
+                          business.zone ||
+                          "Sin zona"}
+                      </span>
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
-                      <span className="inline-flex min-w-0 items-center gap-1">
+                    <div className="mt-1 flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+                      <span className="inline-flex min-w-0 max-w-full items-center gap-1">
                         <UserRound className="h-3.5 w-3.5 shrink-0 text-accent" />
-                        <span className="truncate">
+                        <span className="min-w-0 truncate">
                           {business.owner?.name || "Sin propietario"}
                         </span>
                       </span>
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex shrink-0 items-center gap-1">
                         <Star className="h-3.5 w-3.5 fill-mustard text-mustard" />
                         {business.score ?? "—"} · {business.ratingsCount || 0} votos
                       </span>
-                      <span className="inline-flex items-center gap-1">
-                        <CalendarDays className="h-3.5 w-3.5" />
-                        {business.owner?.lastLoginAt
-                          ? `Ingresó ${formatDate(business.owner.lastLoginAt)}`
-                          : "Aún no ingresa"}
+                      <span className="inline-flex max-w-full items-center gap-1">
+                        <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+                        <span className="min-w-0 break-words">
+                          {business.owner?.lastLoginAt
+                            ? `Ingresó ${formatDate(business.owner.lastLoginAt)}`
+                            : "Aún no ingresa"}
+                        </span>
                       </span>
-                      <span>
+                      <span className="max-w-full break-words">
                         {business.lastOwnerChangeAt
                           ? `Cambios ${formatDate(business.lastOwnerChangeAt)}`
                           : "Sin cambios aún"}
@@ -215,7 +219,7 @@ export default function BusinessesClient() {
 
                 <Link
                   href={`/negocios/${business._id}`}
-                  className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-white transition hover:bg-[#b33a0d]"
+                  className="inline-flex min-h-10 w-full shrink-0 items-center justify-center gap-2 rounded-full bg-accent px-5 text-sm font-semibold text-white transition hover:bg-[#b33a0d] sm:w-auto"
                 >
                   <Eye className="h-4 w-4" aria-hidden="true" />
                   Ver

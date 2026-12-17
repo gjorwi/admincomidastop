@@ -12,12 +12,10 @@ import {
   Crown,
   Gift,
   Heart,
-  ImageIcon,
   KeyRound,
   Loader2,
   Mail,
   MapPin,
-  Maximize2,
   Megaphone,
   MessageCircle,
   MessageSquare,
@@ -112,7 +110,6 @@ export default function BusinessDetailClient({ businessId }) {
 
   const business = detailData?.business || null;
   const products = detailData?.products || [];
-  const images = detailData?.images || [];
   const categories = detailData?.categories || [];
   const activity = detailData?.activity || {};
   const categoryMap = new Map(
@@ -139,7 +136,6 @@ export default function BusinessDetailClient({ businessId }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [deleteSummary, setDeleteSummary] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
 
   if (detailLoading && !business) {
     return (
@@ -846,46 +842,6 @@ export default function BusinessDetailClient({ businessId }) {
       </div>
 
       <SectionTitle
-        title="Imágenes del negocio"
-        description="Portada, logo e imágenes subidas por el negocio."
-      />
-      {images.length ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          {images.map((image, index) => (
-            <button
-              key={`${image.kind}-${image.productId || index}`}
-              type="button"
-              onClick={() => setImagePreview(image)}
-              className="group overflow-hidden rounded-[20px] border border-line/70 bg-white text-left shadow-sm transition hover:border-accent/40 hover:shadow-md"
-              aria-label={`Ampliar ${image.label}`}
-            >
-              <span className="relative block h-24 bg-soft sm:h-28">
-                <Image
-                  src={image.url}
-                  alt={image.label}
-                  fill
-                  unoptimized
-                  sizes="(max-width: 640px) 50vw, 360px"
-                  className="object-cover transition group-hover:scale-[1.02]"
-                />
-                <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-ink shadow-sm">
-                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-              </span>
-              <span className="flex items-center gap-2 px-2.5 py-1.5 text-[11px] font-semibold text-ink">
-                <ImageIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
-                <span className="truncate">{image.label}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="rounded-[24px] bg-soft p-5 text-sm text-muted">
-          El negocio todavía no ha subido imágenes.
-        </div>
-      )}
-
-      <SectionTitle
         title="Menú cargado"
         description={`${products.length} platos registrados por el negocio.`}
       />
@@ -1111,34 +1067,6 @@ export default function BusinessDetailClient({ businessId }) {
           No hay métricas disponibles.
         </div>
       )}
-
-      {imagePreview ? (
-        <Modal
-          title={imagePreview.label}
-          description="Vista ampliada de la imagen del negocio."
-          onClose={() => setImagePreview(null)}
-          size="wide"
-        >
-          <div className="flex flex-col items-center gap-3">
-            <Image
-              src={imagePreview.url}
-              alt={imagePreview.label}
-              width={1400}
-              height={1400}
-              unoptimized
-              className="max-h-[70vh] w-auto max-w-full rounded-2xl object-contain"
-            />
-            <a
-              href={imagePreview.url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs font-semibold text-accent hover:underline"
-            >
-              Abrir imagen en una pestaña nueva
-            </a>
-          </div>
-        </Modal>
-      ) : null}
 
       {emailOpen ? (
         <Modal
