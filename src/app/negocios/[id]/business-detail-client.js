@@ -17,6 +17,8 @@ import {
   Loader2,
   Mail,
   MapPin,
+  Maximize2,
+  Megaphone,
   MessageCircle,
   MessageSquare,
   Phone,
@@ -137,6 +139,7 @@ export default function BusinessDetailClient({ businessId }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [deleteSummary, setDeleteSummary] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
 
   if (detailLoading && !business) {
     return (
@@ -505,6 +508,29 @@ export default function BusinessDetailClient({ businessId }) {
             ? "Quitar premium"
             : "Dar premium"}
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={Boolean(actionLoading)}
+          onClick={() =>
+            runUpdate(
+              {
+                featuredAd: {
+                  isActive: !business.featuredAd?.isActive,
+                  position: business.featuredAd?.position || 1,
+                },
+              },
+              "featured",
+            )
+          }
+        >
+          <Megaphone className="h-4 w-4" aria-hidden="true" />
+          {actionLoading === "featured"
+            ? "Guardando…"
+            : business.featuredAd?.isActive
+              ? "Quitar de publicidad"
+              : "Mostrar en publicidad"}
+        </Button>
         {business.owner?.id ? (
           <Button
             type="button"
@@ -540,6 +566,13 @@ export default function BusinessDetailClient({ businessId }) {
           Borrar negocio
         </Button>
       </div>
+      <p className="mt-2 text-[11px] leading-5 text-muted">
+        Usa “Mostrar en publicidad” para que el negocio aparezca en el apartado
+        de promociones destacadas de la web de clientes.
+        {business.featuredAd?.isActive
+          ? " Actualmente está visible en publicidad."
+          : ""}
+      </p>
 
       {actionError ? (
         <p className="mt-3 rounded-2xl bg-accent-tint p-3 text-sm font-semibold text-accent">
@@ -754,7 +787,7 @@ export default function BusinessDetailClient({ businessId }) {
         title="Actividad del propietario"
         description="Ingreso al panel y cambios realizados por el negocio."
       />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <div className="rounded-[24px] border border-line/70 bg-white p-4 shadow-sm">
           <div className="flex items-center gap-2 text-xs font-semibold text-muted">
             <UserRound className="h-4 w-4 text-accent" />
@@ -817,30 +850,33 @@ export default function BusinessDetailClient({ businessId }) {
         description="Portada, logo e imágenes subidas por el negocio."
       />
       {images.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {images.map((image, index) => (
-            <a
+            <button
               key={`${image.kind}-${image.productId || index}`}
-              href={image.url}
-              target="_blank"
-              rel="noreferrer"
-              className="group overflow-hidden rounded-[20px] border border-line/70 bg-white shadow-sm"
+              type="button"
+              onClick={() => setImagePreview(image)}
+              className="group overflow-hidden rounded-[20px] border border-line/70 bg-white text-left shadow-sm transition hover:border-accent/40 hover:shadow-md"
+              aria-label={`Ampliar ${image.label}`}
             >
-              <span className="relative block h-40 bg-soft">
+              <span className="relative block h-24 bg-soft sm:h-28">
                 <Image
                   src={image.url}
                   alt={image.label}
                   fill
                   unoptimized
-                  sizes="(max-width: 640px) 100vw, 300px"
+                  sizes="(max-width: 640px) 50vw, 360px"
                   className="object-cover transition group-hover:scale-[1.02]"
                 />
+                <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-ink shadow-sm">
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
               </span>
-              <span className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-ink">
-                <ImageIcon className="h-3.5 w-3.5 text-accent" />
-                {image.label}
+              <span className="flex items-center gap-2 px-2.5 py-1.5 text-[11px] font-semibold text-ink">
+                <ImageIcon className="h-3.5 w-3.5 shrink-0 text-accent" />
+                <span className="truncate">{image.label}</span>
               </span>
-            </a>
+            </button>
           ))}
         </div>
       ) : (
@@ -854,7 +890,7 @@ export default function BusinessDetailClient({ businessId }) {
         description={`${products.length} platos registrados por el negocio.`}
       />
       {products.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3">
           {products.map((product) => {
             const productImage =
               product.cardImageUrl || product.imageUrl || product.image;
@@ -944,7 +980,7 @@ export default function BusinessDetailClient({ businessId }) {
         </div>
       ) : metrics ? (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             <div className="rounded-2xl bg-white p-4 shadow-sm">
               <p className="text-[11px] text-muted">Eventos totales</p>
               <p className="mt-1 font-display text-2xl text-ink">
@@ -971,7 +1007,7 @@ export default function BusinessDetailClient({ businessId }) {
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {[
               ["Visitas al perfil", metrics.totals?.business_view, Heart],
               ["Vistas de menú", metrics.totals?.menu_view, UtensilsCrossed],
@@ -993,7 +1029,7 @@ export default function BusinessDetailClient({ businessId }) {
           </div>
 
           {metrics.premium ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[
                 ["Visitas", metrics.premium.visits],
                 ["Votos", metrics.premium.votes],
@@ -1039,7 +1075,7 @@ export default function BusinessDetailClient({ businessId }) {
               activar premium.
             </p>
             {metrics.comments?.length ? (
-              <div className="mt-2 grid gap-2">
+              <div className="mt-2 grid gap-2 md:grid-cols-2">
                 {metrics.comments.map((comment) => (
                   <div
                     key={comment.id}
@@ -1075,6 +1111,34 @@ export default function BusinessDetailClient({ businessId }) {
           No hay métricas disponibles.
         </div>
       )}
+
+      {imagePreview ? (
+        <Modal
+          title={imagePreview.label}
+          description="Vista ampliada de la imagen del negocio."
+          onClose={() => setImagePreview(null)}
+          size="wide"
+        >
+          <div className="flex flex-col items-center gap-3">
+            <Image
+              src={imagePreview.url}
+              alt={imagePreview.label}
+              width={1400}
+              height={1400}
+              unoptimized
+              className="max-h-[70vh] w-auto max-w-full rounded-2xl object-contain"
+            />
+            <a
+              href={imagePreview.url}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs font-semibold text-accent hover:underline"
+            >
+              Abrir imagen en una pestaña nueva
+            </a>
+          </div>
+        </Modal>
+      ) : null}
 
       {emailOpen ? (
         <Modal

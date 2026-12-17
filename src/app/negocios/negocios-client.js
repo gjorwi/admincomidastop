@@ -174,6 +174,9 @@ export default function BusinessesClient() {
                       <Pill tone={statusTone(business.status)}>
                         {statusLabel(business.status)}
                       </Pill>
+                      {business.featuredAd?.isActive ? (
+                        <Pill tone="amber">Publicidad</Pill>
+                      ) : null}
                     </div>
                     <p className="mt-1 flex items-center gap-1 truncate text-xs text-muted">
                       <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
